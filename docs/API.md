@@ -126,8 +126,9 @@ Descuento de inventario (igual que `descontar()` en la app original): por cada �
 ```ts
 PlatoAdmin = { id, nombre, emoji, imagenUrl, categoria, activo, orden,
                variantes: {id, nombre, precio, multiplicador}[],
-               ingredientes: {insumoId, nombre, cantidad, unidad|null}[],
+               ingredientes: {insumoId, nombre, cantidad, unidad|null, unidadInsumo}[],
                salsas: {insumoId, nombre}[], extras: {id, nombre, precio, grupo}[] }
+// `unidad` NULL = misma unidad del insumo (`unidadInsumo`); la imagen admite data URL hasta 3.000.000 de caracteres.
 // Cuerpo de POST/PUT (PUT reemplaza todo el plato):
 PlatoBody  = { nombre, emoji?, imagenUrl?, categoria /* se crea si no existe */, activo? = true, orden?,
                variantes: {id? /* para conservarla */, nombre, precio, multiplicador? = 1}[] /* ≥ 1 */,
@@ -148,6 +149,6 @@ PlatoBody  = { nombre, emoji?, imagenUrl?, categoria /* se crea si no existe */,
 | `PUT /api/usuarios/:id` | igual que arriba (dev también se edita a sí mismo) | `{ nombre?, usuario?, clave?, activo? }` → `Usuario`. Cambiar la clave de otro deja `debeCambiarClave=true`; cambiar la clave o desactivar cierra las sesiones de ese usuario. `403 PROHIBIDO` sobre un rol que no gestiona · `404` · `409` usuario repetido |
 | `DELETE /api/usuarios/:id` | igual que arriba | `{ ok: true }` (soft delete: cierra sesiones, oculta de listas y bloquea el login; no se puede borrar a sí mismo → `400`) · `POST /:id/restaurar` → `Usuario` (`404` si no estaba eliminado; el usuario queda con `debeCambiarClave=true` si no la había cambiado) |
 | `GET /api/suscripcion` | dev | `{ activa, hasta: 'AAAA-MM-DD' }` |
-| `PUT /api/suscripcion` | dev | `{ activa?, hasta?: 'AAAA-MM-DD' }` → `{ activa, hasta }` (`400` si la fecha no es válida). Se considera inactiva si `activa=false` o `hasta` ya pasó (hora de Bogotá). |
+| `PUT /api/suscripcion` | dev | `{ activa?, hasta?: 'AAAA-MM-DD' }` → `{ activa, hasta }` (`400` si la fecha no es válida; también se acepta un ISO completo y se guarda su fecha). Se considera inactiva si `activa=false` o `hasta` ya pasó (hora de Bogotá). |
 
 Todas las acciones que cambian datos dejan registro en `bitacora` (usuario real de la sesión + IP).

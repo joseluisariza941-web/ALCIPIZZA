@@ -114,6 +114,7 @@ final class Menu
             'variantes' => $p['variantes'],
             'ingredientes' => array_map(fn($i) => [
                 'insumoId' => $i['insumoId'], 'nombre' => $i['nombre'], 'cantidad' => $i['cantidad'], 'unidad' => $i['unidad'],
+                'unidadInsumo' => $i['unidadInsumo'] ?? null,
             ], $p['ingredientes']),
             'salsas' => $p['salsas'],
             'extras' => array_map([self::class, 'extraCorto'], $p['extras']),

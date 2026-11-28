@@ -40,6 +40,12 @@ describe('validarPlato (saveP original)', () => {
     expect(validarPlato(form({ ingredientes: [{ insumo: 'Carne', cantidad: '1', unidad: 'und' }] }), insumos))
       .toEqual({ error: '"Carne" se mide en kg: usa el mismo tipo de unidad' });
   });
+  it('un ingrediente sin unidad toma la del insumo (und incluida)', () => {
+    const r = validarPlato(form({ ingredientes: [{ insumo: 'Gaseosa', cantidad: '2', unidad: '' }] }), insumos);
+    expect(r.body.ingredientes).toEqual([{ insumoId: 4, cantidad: 2, unidad: 'und' }]);
+    expect(validarPlato(form({ ingredientes: [{ insumo: 'Gaseosa', cantidad: '2', unidad: null }] }), insumos).body.ingredientes)
+      .toEqual([{ insumoId: 4, cantidad: 2, unidad: 'und' }]);
+  });
   it('la salsa debe existir en Inventario', () => {
     expect(validarPlato(form({ salsas: ['Mostaza'] }), insumos)).toEqual({ error: 'La salsa "Mostaza" no existe en Inventario' });
   });
@@ -70,6 +76,10 @@ describe('conversión de platos', () => {
     expect(f.variantes).toHaveLength(1);
     expect(f.ingredientes).toHaveLength(1);
   });
+  it('platoAForm resuelve la unidad nula con la del insumo', () => {
+    const f = platoAForm({ ...platos[0], ingredientes: [{ insumoId: 4, nombre: 'Gaseosa', cantidad: 2, unidad: null, unidadInsumo: 'und' }] });
+    expect(f.ingredientes).toEqual([{ insumo: 'Gaseosa', cantidad: '2', unidad: 'und' }]);
+  });
   it('platoABody cambia solo los extras ofrecidos', () => {
     expect(platoABody(platos[0], [])).toEqual({
       nombre: 'Pizza', emoji: '🍕', categoria: 'Pizzas', imagenUrl: '',
@@ -84,6 +94,7 @@ describe('conversión de platos', () => {
   it('pillIngrediente muestra cantidad y unidad (× para und)', () => {
     expect(pillIngrediente({ nombre: 'Queso', cantidad: 100, unidad: 'g' })).toBe('Queso 100 g');
     expect(pillIngrediente({ nombre: 'Pan', cantidad: 2, unidad: 'und' })).toBe('Pan ×2');
+    expect(pillIngrediente({ nombre: 'Pan', cantidad: 2, unidad: null, unidadInsumo: 'und' })).toBe('Pan ×2');
   });
 });
 
@@ -99,5 +110,7 @@ describe('validarExtra (addX / xe originales)', () => {
   it('el insumo debe existir con el mismo tipo de unidad', () => {
     expect(validarExtra({ ...f, insumo: 'Nada' }, insumos)).toEqual({ error: 'Ese insumo no existe: ingrésalo primero en Inventario' });
     expect(validarExtra({ ...f, unidad: 'und' }, insumos)).toEqual({ error: 'Usa el mismo tipo de unidad que el inventario (g)' });
+    expect(validarExtra({ ...f, insumo: 'Gaseosa', cantidad: '1', unidad: '', precio: '1000' }, insumos).body)
+      .toEqual({ nombre: 'Queso extra', insumoId: 4, cantidad: 1, unidad: 'und', precio: 1000, grupo: null });
   });
 });

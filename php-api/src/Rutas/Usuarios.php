@@ -165,9 +165,11 @@ final class Usuarios
             Auth::rol($req, 'dev');
             $z = new Zod($req->body);
             $activa = $z->booleano('activa', true);
-            $hasta = $z->cadena('hasta', ['opcional' => true, 'regex' => '/^\d{4}-\d{2}-\d{2}$/D', 'msgRegex' => 'Fecha no válida (AAAA-MM-DD)',
-                'refine' => [self::class, 'fechaValida'], 'msgRefine' => 'Fecha no válida']);
+            // Acepta "AAAA-MM-DD" o un ISO completo (se guarda solo la fecha, hora de Bogotá).
+            $hasta = $z->cadena('hasta', ['opcional' => true, 'regex' => '/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)?)?$/D',
+                'msgRegex' => 'Fecha no válida (AAAA-MM-DD)', 'refine' => [self::class, 'fechaValida'], 'msgRefine' => 'Fecha no válida']);
             $z->fin();
+            if ($hasta !== null) $hasta = substr($hasta, 0, 10);
             $fila = [];
             if ($activa !== null) $fila['activa'] = $activa ? 1 : 0;
             if ($hasta !== null) $fila['hasta'] = $hasta;

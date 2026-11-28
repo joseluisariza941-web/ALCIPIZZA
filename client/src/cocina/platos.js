@@ -8,7 +8,10 @@ const porNombre = (insumos, n) => insumos.find(x => x.nombre.trim().toLowerCase(
 export const idsExtras = p => (p?.extras || []).map(e => (typeof e === 'object' ? e.id : e));
 
 /** Texto de la píldora de un ingrediente (ipl original). */
-export const pillIngrediente = g => `${g.nombre} ${g.unidad === 'und' ? '×' + g.cantidad : g.cantidad + ' ' + g.unidad}`;
+export const pillIngrediente = g => {
+  const u = g.unidad || g.unidadInsumo || 'und';
+  return `${g.nombre} ${u === 'und' ? '×' + g.cantidad : g.cantidad + ' ' + u}`;
+};
 
 /**
  * @typedef {{ id?:number, nombre:string, precio:string, multiplicador:string }} VarForm
@@ -25,7 +28,7 @@ export function platoAForm(p) {
   return {
     nombre: p.nombre, emoji: p.emoji || '🍽️', categoria: p.categoria, imagenUrl: p.imagenUrl || '',
     variantes: (p.variantes || []).map(v => ({ id: v.id, nombre: v.nombre, precio: String(v.precio), multiplicador: String(v.multiplicador ?? 1) })),
-    ingredientes: b ? [] : ing.map(g => ({ insumo: g.nombre, cantidad: String(g.cantidad), unidad: g.unidad })),
+    ingredientes: b ? [] : ing.map(g => ({ insumo: g.nombre, cantidad: String(g.cantidad), unidad: g.unidad || g.unidadInsumo || 'und' })),
     bebidaInsumo: b ? (ing[0]?.nombre || '') : '',
     extras: idsExtras(p), salsas: (p.salsas || []).map(nombreSalsa),
   };
@@ -54,8 +57,10 @@ export function validarPlato(f, insumos) {
   for (const g of ing) {
     const x = porNombre(insumos, g.insumo);
     if (!x) return { error: `El insumo "${g.insumo.trim()}" no existe: ingrésalo primero en Inventario` };
-    if (!unidadesCompatibles(g.unidad, x.unidad)) return { error: `"${x.nombre}" se mide en ${x.unidad}: usa el mismo tipo de unidad` };
-    ingredientes.push({ insumoId: x.id, cantidad: +g.cantidad, unidad: g.unidad });
+    // Inventario guarda NULL cuando el ingrediente usa la misma unidad del insumo.
+    const unidad = g.unidad || x.unidad;
+    if (!unidadesCompatibles(unidad, x.unidad)) return { error: `"${x.nombre}" se mide en ${x.unidad}: usa el mismo tipo de unidad` };
+    ingredientes.push({ insumoId: x.id, cantidad: +g.cantidad, unidad });
   }
   const salsas = [];
   for (const n of beb ? [] : f.salsas) {
@@ -72,7 +77,7 @@ export function platoABody(p, extras) {
   return {
     nombre: p.nombre, emoji: p.emoji, categoria: p.categoria, imagenUrl: p.imagenUrl || '',
     variantes: p.variantes.map(v => conId(v.id, { nombre: v.nombre, precio: v.precio, multiplicador: v.multiplicador ?? 1 })),
-    ingredientes: (p.ingredientes || []).map(g => ({ insumoId: g.insumoId, cantidad: g.cantidad, unidad: g.unidad })),
+    ingredientes: (p.ingredientes || []).map(g => ({ insumoId: g.insumoId, cantidad: g.cantidad, unidad: g.unidad || g.unidadInsumo || 'und' })),
     salsas: (p.salsas || []).map(s => (typeof s === 'object' ? s.insumoId : s)), extras,
   };
 }
@@ -87,6 +92,7 @@ export function validarExtra(f, insumos) {
   if (!nombre || !(cantidad > 0) || !(precio >= 0) || f.precio === '') return { error: 'Completa nombre, cantidad y precio' };
   const x = porNombre(insumos, f.insumo);
   if (!x) return { error: 'Ese insumo no existe: ingrésalo primero en Inventario' };
-  if (!unidadesCompatibles(f.unidad, x.unidad)) return { error: `Usa el mismo tipo de unidad que el inventario (${x.unidad})` };
-  return { body: { nombre, insumoId: x.id, cantidad, unidad: f.unidad, precio, grupo: String(f.grupo || '').trim() || null } };
+  const unidad = f.unidad || x.unidad;
+  if (!unidadesCompatibles(unidad, x.unidad)) return { error: `Usa el mismo tipo de unidad que el inventario (${x.unidad})` };
+  return { body: { nombre, insumoId: x.id, cantidad, unidad, precio, grupo: String(f.grupo || '').trim() || null } };
 }

@@ -7,17 +7,10 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import Shell from '../components/Shell.jsx';
 import { fechaLarga } from '../personal/formato.js';
 import { MIN_CLAVE } from '../personal/login.js';
-import { renovarHasta, suscripcionActiva, validarNuevoUsuario } from '../personal/usuarios.js';
+import { fechaInput, renovarHasta, suscripcionActiva, validarNuevoUsuario } from '../personal/usuarios.js';
 import { useToast } from '../personal/useToast.jsx';
 
 /** @typedef {import('../auth/AuthContext.jsx').Usuario & { activo:boolean }} Usuario */
-
-/** ISO → "aaaa-mm-dd" en hora local (para el <input type="date">). @param {string|null} iso */
-const aFechaInput = iso => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 export default function DevPage() {
   const { user } = useAuth();
@@ -27,7 +20,7 @@ export default function DevPage() {
   const [usuarios, setUsuarios] = useState(/** @type {Usuario[]} */ ([]));
 
   const cargarSub = useCallback(async () => {
-    try { const s = await api.get('/api/suscripcion'); setSub(s); setFecha(aFechaInput(s.hasta)); } catch (e) { aviso(e.message); }
+    try { const s = await api.get('/api/suscripcion'); setSub(s); setFecha(fechaInput(s.hasta)); } catch (e) { aviso(e.message); }
   }, [aviso]);
   const cargarUsuarios = useCallback(async () => {
     try { setUsuarios(await api.get('/api/usuarios')); } catch (e) { aviso(e.message); }
@@ -43,8 +36,8 @@ export default function DevPage() {
   };
   const guardarFecha = () => {
     if (!fecha) return aviso('Elige la fecha de vencimiento');
-    const [y, m, d] = fecha.split('-').map(Number);
-    guardarSub({ hasta: new Date(y, m - 1, d, 23, 59, 59).toISOString() }, 'Guardado');
+    // La API espera "AAAA-MM-DD": el día de vencimiento queda incluido (lo compara en Bogotá).
+    guardarSub({ hasta: fecha }, 'Guardado');
   };
 
   const a = suscripcionActiva(sub);

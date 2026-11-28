@@ -23,6 +23,7 @@ GEMINI.md
 .cursor/
 .github/copilot-instructions.md
 .mcp.json
+.atl/
 
 # Secretos
 *.pem

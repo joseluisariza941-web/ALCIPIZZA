@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api.js';
-import { pesos } from './formato.js';
+import { fechaLarga, pesos } from './formato.js';
 import { mensajeErrorLogin, validarCambioClave } from './login.js';
 import { carritoDesdePedido, cuerpoPedido, itemDesdeSeleccion, opcionesDestino, totalCarrito, validarPedido } from './carrito.js';
 import { textoWhatsApp, waLink } from './whatsapp.js';
-import { renovarHasta, suscripcionActiva, validarNuevoUsuario } from './usuarios.js';
+import { fechaInput, renovarHasta, suscripcionActiva, validarNuevoUsuario } from './usuarios.js';
 
 const PIZZA = {
   id: 1, nombre: 'Pizza', emoji: '🍕', imagenUrl: null, categoria: 'Pizzas',
@@ -123,16 +123,24 @@ describe('usuarios y suscripción', () => {
     expect(validarNuevoUsuario({ nombre: 'Ana', usuario: 'ana', clave: '12345678' }, ['ANA'.toLowerCase()])).toBe('Datos incompletos o usuario repetido');
     expect(validarNuevoUsuario({ nombre: 'Ana', usuario: 'ana', clave: '12345678' }, ['luz'])).toBeNull();
   });
-  it('renovar suma un año desde hoy o desde el vencimiento si es futuro', () => {
-    const ahora = Date.parse('2026-01-01T00:00:00Z');
-    expect(renovarHasta('2025-06-01T00:00:00.000Z', ahora)).toBe(new Date(ahora + 365 * 864e5).toISOString());
-    expect(renovarHasta('2026-03-01T00:00:00.000Z', ahora)).toBe(new Date(Date.parse('2026-03-01T00:00:00Z') + 365 * 864e5).toISOString());
-    expect(renovarHasta(null, ahora)).toBe(new Date(ahora + 365 * 864e5).toISOString());
+  it('renovar suma un año desde hoy o desde el vencimiento si es futuro (AAAA-MM-DD, hora Bogotá)', () => {
+    const ahora = Date.parse('2026-01-15T12:00:00Z');
+    expect(renovarHasta('2025-06-01', ahora)).toBe('2027-01-15');
+    expect(renovarHasta('2026-03-01', ahora)).toBe('2027-03-01');
+    expect(renovarHasta(null, ahora)).toBe('2027-01-15');
+    expect(renovarHasta('2025-06-01T00:00:00.000Z', ahora)).toBe('2027-01-15');
   });
-  it('activa solo si está encendida y no ha vencido', () => {
-    const ahora = Date.parse('2026-01-01T00:00:00Z');
-    expect(suscripcionActiva({ activa: true, hasta: '2026-02-01T00:00:00Z' }, ahora)).toBe(true);
-    expect(suscripcionActiva({ activa: true, hasta: '2025-12-01T00:00:00Z' }, ahora)).toBe(false);
-    expect(suscripcionActiva({ activa: false, hasta: '2026-02-01T00:00:00Z' }, ahora)).toBe(false);
+  it('la fecha del input no se corre de día por la zona horaria', () => {
+    expect(fechaInput('2027-12-31')).toBe('2027-12-31');
+    expect(fechaInput('2027-12-31T05:00:00.000Z')).toBe('2027-12-31');
+    expect(fechaInput(null)).toBe('');
+    expect(fechaLarga('2027-12-31')).toBe('31 de diciembre de 2027');
+  });
+  it('activa solo si está encendida y no ha vencido (incluye el día de vencimiento)', () => {
+    const ahora = Date.parse('2026-01-01T12:00:00Z');
+    expect(suscripcionActiva({ activa: true, hasta: '2026-02-01' }, ahora)).toBe(true);
+    expect(suscripcionActiva({ activa: true, hasta: '2026-01-01' }, ahora)).toBe(true);
+    expect(suscripcionActiva({ activa: true, hasta: '2025-12-31' }, ahora)).toBe(false);
+    expect(suscripcionActiva({ activa: false, hasta: '2026-02-01' }, ahora)).toBe(false);
   });
 });

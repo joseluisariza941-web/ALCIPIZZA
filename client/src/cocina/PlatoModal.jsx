@@ -23,7 +23,7 @@ export default function PlatoModal({ plato, platos, extras, insumos, onCerrar, o
   async function foto(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    try { set('imagenUrl', await leerImagen(file, 520, 'image/jpeg', 0.78)); } catch (err) { toastError(err); }
+    try { set('imagenUrl', await leerImagen(file, 900, 'image/jpeg', 0.8)); } catch (err) { toastError(err); }
   }
 
   async function guardar() {

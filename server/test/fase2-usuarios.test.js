@@ -100,6 +100,10 @@ describe('Fase 2 · suscripción', () => {
     const ed = await send(dev, 'put', '/api/suscripcion', { hasta: '2030-06-30' }).expect(200);
     expect(ed.body).toEqual({ activa: true, hasta: '2030-06-30' });
     await send(dev, 'put', '/api/suscripcion', { hasta: '30/06/2030' }).expect(400);
+    // El panel del desarrollador puede enviar un ISO completo: se guarda solo la fecha.
+    const iso = await send(dev, 'put', '/api/suscripcion', { hasta: '2031-01-15T00:00:00.000Z' }).expect(200);
+    expect(iso.body).toEqual({ activa: true, hasta: '2031-01-15' });
+    await send(dev, 'put', '/api/suscripcion', { hasta: '2031-01-15T25:00:00Z' }).expect(400);
     const off = await send(dev, 'put', '/api/suscripcion', { activa: false }).expect(200);
     expect(off.body.activa).toBe(false);
     const r = await admin.get('/api/insumos').expect(403);

@@ -139,7 +139,7 @@ describe('Fase 2 · platos', () => {
     expect(res.body.find(p => p.nombre === 'Pepsi').activo).toBe(false);
     const pizza = res.body.find(p => p.nombre === 'Pizza');
     expect(pizza.variantes[0]).toEqual({ id: expect.any(Number), nombre: 'Porción', precio: 6000, multiplicador: 0.15 });
-    expect(pizza.ingredientes).toContainEqual({ insumoId: await insumoId('Masa pizza'), nombre: 'Masa pizza', cantidad: 300, unidad: 'g' });
+    expect(pizza.ingredientes).toContainEqual({ insumoId: await insumoId('Masa pizza'), nombre: 'Masa pizza', cantidad: 300, unidad: 'g', unidadInsumo: 'kg' });
     expect(pizza.salsas).toContainEqual({ insumoId: await insumoId('Ketchup'), nombre: 'Ketchup' });
     await db('platos').where({ nombre: 'Pepsi' }).update({ activo: true });
   });
@@ -156,14 +156,28 @@ describe('Fase 2 · platos', () => {
     expect(creado).toMatchObject({ nombre: 'Burrito', categoria: 'Mexicana', activo: true, imagenUrl: null });
     expect(creado.variantes.map(v => v.precio)).toEqual([15000, 20000]);
     expect(creado.ingredientes.map(i => i.nombre)).toEqual(['Carne', 'Tortilla']);
+    // La unidad del ingrediente queda nula (= la del insumo) y el insumo se mide en und.
+    expect(creado.ingredientes).toContainEqual({
+      insumoId: await insumoId('Tortilla'), nombre: 'Tortilla', cantidad: 1, unidad: null, unidadInsumo: 'und',
+    });
     expect(creado.salsas.map(s => s.nombre)).toEqual(['Ají']);
     expect(creado.extras.map(e => e.nombre)).toEqual(['Queso extra']);
     const menu = (await request(app).get('/api/menu')).body;
     expect(menu.find(p => p.nombre === 'Burrito').categoria).toBe('Mexicana');
   });
 
-  it('valida el plato', async () => {
-    await send(admin, 'post', '/api/admin/platos', { nombre: 'Sin variantes', categoria: 'X', variantes: [] }).expect(400);
+  it('guarda una foto grande como data URL (ya no hay límite de 500 caracteres)', async () => {
+    const grande = 'data:image/jpeg;base64,' + 'A'.repeat(600_000);
+    const res = await send(admin, 'post', '/api/admin/platos', {
+      nombre: 'Con foto grande', emoji: '📷', categoria: 'Mexicana', activo: true, imagenUrl: grande,
+      variantes: [{ nombre: 'Única', precio: 1000, multiplicador: 1 }],
+    }).expect(201);
+    expect(res.body.imagenUrl).toBe(grande);
+    expect((await admin.get('/api/admin/platos')).body.find(p => p.id === res.body.id).imagenUrl).toBe(grande);
+    await send(admin, 'delete', `/api/admin/platos/${res.body.id}`).expect(200);
+  });
+
+  it('valida el plato', async () => {    await send(admin, 'post', '/api/admin/platos', { nombre: 'Sin variantes', categoria: 'X', variantes: [] }).expect(400);
     await send(admin, 'post', '/api/admin/platos', {
       nombre: 'Con insumo malo', categoria: 'X', variantes: [{ nombre: 'U', precio: 1 }], ingredientes: [{ insumoId: 999999, cantidad: 1 }],
     }).expect(400);
@@ -181,7 +195,7 @@ describe('Fase 2 · platos', () => {
       { id: normal.id, nombre: 'Normal', precio: 16000, multiplicador: 1 },
       { id: expect.any(Number), nombre: 'Familiar', precio: 30000, multiplicador: 2 },
     ]);
-    expect(res.body.ingredientes).toEqual([{ insumoId: await insumoId('Tortilla'), nombre: 'Tortilla', cantidad: 2, unidad: null }]);
+    expect(res.body.ingredientes).toEqual([{ insumoId: await insumoId('Tortilla'), nombre: 'Tortilla', cantidad: 2, unidad: null, unidadInsumo: 'und' }]);
     expect(res.body.salsas).toEqual([]);
     await send(admin, 'put', '/api/admin/platos/999999', res.body).expect(404);
   });

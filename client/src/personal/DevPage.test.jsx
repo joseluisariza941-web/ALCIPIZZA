@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import DevPage from '../pages/DevPage.jsx';
 import { mockApi, renderWith } from '../test/helpers.jsx';
+import { fechaBogota } from './usuarios.js';
 
 const DEV = { id: 1, usuario: 'dev', nombre: 'Desarrollador', rol: 'dev', activo: true, debeCambiarClave: false };
 const USUARIOS = [
@@ -51,7 +52,8 @@ describe('DevPage · suscripción', () => {
     await waitFor(() => expect(llamadas(f, 'PUT', '/api/suscripcion')).toHaveLength(1));
     const [b] = llamadas(f, 'PUT', '/api/suscripcion');
     expect(b.activa).toBe(true);
-    expect(Date.parse(b.hasta) - Date.parse(FUTURO)).toBe(365 * 864e5);
+    expect(b.hasta).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(b.hasta).toBe(fechaBogota(Date.parse(FUTURO) + 365 * 864e5));
 
     await u.click(screen.getByRole('button', { name: 'Desactivar' }));
     await waitFor(() => expect(llamadas(f, 'PUT', '/api/suscripcion')).toHaveLength(2));
@@ -66,7 +68,7 @@ describe('DevPage · suscripción', () => {
     await u.type(fecha, '2027-12-31');
     await u.click(screen.getByRole('button', { name: 'Guardar fecha' }));
     await waitFor(() => expect(llamadas(f, 'PUT', '/api/suscripcion')).toHaveLength(1));
-    expect(llamadas(f, 'PUT', '/api/suscripcion')[0]).toEqual({ hasta: new Date(2027, 11, 31, 23, 59, 59).toISOString() });
+    expect(llamadas(f, 'PUT', '/api/suscripcion')[0]).toEqual({ hasta: '2027-12-31' });
     expect(await screen.findByRole('status')).toHaveTextContent('Guardado');
   });
 });

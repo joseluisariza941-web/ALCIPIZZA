@@ -1,4 +1,18 @@
 // Lee una imagen elegida por el usuario como data URL, reducida como en upImg/upLogo/upBg originales.
+// JPEG/PNG/WEBP se recomprimen con canvas; GIF (y otros formatos animados) se guardan tal cual
+// para no perder la animación.
+
+const RECOMPRIMIBLES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/** @param {File} file @returns {Promise<string>} data URL sin tocar */
+function leerCrudo(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onerror = () => rej(new Error('No se pudo leer ese archivo'));
+    r.onload = () => res(String(r.result));
+    r.readAsDataURL(file);
+  });
+}
 
 /**
  * @param {File} file
@@ -8,6 +22,7 @@
  * @returns {Promise<string>} data URL
  */
 export function leerImagen(file, max, tipo = 'image/jpeg', calidad = 0.8) {
+  if (!RECOMPRIMIBLES.has(file.type)) return leerCrudo(file);
   return new Promise((res, rej) => {
     const r = new FileReader();
     r.onerror = () => rej(new Error('No se pudo leer esa imagen'));

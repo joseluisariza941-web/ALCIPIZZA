@@ -61,7 +61,9 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
 
       - name: Instalar dependencias del cliente
         if: steps.secretos.outputs.omitir != 'true'
@@ -99,6 +101,36 @@ jobs:
             exit 1
           fi
           cat "$RUNNER_TEMP/host.pub" >> "$HOME/.ssh/known_hosts"
+
+      # Base de datos: respaldo en el servidor y migraciones pendientes (knex por túnel SSH).
+      # Va antes de subir el código: si falla, el sitio sigue con la versión anterior.
+      - name: Instalar dependencias de migraciones
+        if: steps.secretos.outputs.omitir != 'true'
+        working-directory: server
+        run: npm ci --omit=dev
+
+      - name: Respaldar la base y aplicar migraciones
+        if: steps.secretos.outputs.omitir != 'true'
+        run: |
+          ssh_srv() { ssh -p "$SSH_PORT" -i "$HOME/.ssh/id_ed25519" -o BatchMode=yes -o StrictHostKeyChecking=yes "$SSH_USER@$SSH_HOST" "$@"; }
+          api="$DEPLOY_PATH/alcipizza-api"
+          # Credenciales leídas del .env del servidor (no se guardan en GitHub).
+          mapfile -t db < <(ssh_srv "cd '$api' && set -a && . ./.env && set +a && printf '%s\n' \"\$DB_USER\" \"\$DB_PASSWORD\" \"\$DB_NAME\"")
+          [ "${#db[@]}" -ge 3 ] || { echo "::error::No se pudo leer el .env del servidor"; exit 1; }
+          echo "::add-mask::${db[1]}"
+
+          # Respaldo comprimido en ~/respaldos del servidor; se guardan los 20 más recientes.
+          ssh_srv "set -o pipefail; umask 077; cd '$api' && set -a && . ./.env && set +a && mkdir -p ~/respaldos && \
+            MYSQL_PWD=\"\$DB_PASSWORD\" mysqldump --single-transaction -h \"\$DB_HOST\" -u \"\$DB_USER\" \"\$DB_NAME\" \
+            | gzip > ~/respaldos/alcipizza-\$(date +%Y%m%d-%H%M%S)-${GITHUB_SHA::7}.sql.gz && \
+            ls -1t ~/respaldos/alcipizza-*.sql.gz | tail -n +21 | xargs -r rm -f && ls -1t ~/respaldos | head -1"
+
+          ssh -p "$SSH_PORT" -i "$HOME/.ssh/id_ed25519" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ExitOnForwardFailure=yes -f -N -L 3399:127.0.0.1:3306 "$SSH_USER@$SSH_HOST"
+          cd server
+          export DB_HOST=127.0.0.1 DB_PORT=3399 DB_USER="${db[0]}" DB_PASSWORD="${db[1]}" DB_NAME="${db[2]}"
+          npx knex migrate:latest
+          npx knex migrate:list
 
       - name: Subir public_html
         if: steps.secretos.outputs.omitir != 'true'

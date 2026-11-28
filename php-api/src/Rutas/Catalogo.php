@@ -25,7 +25,8 @@ final class Catalogo
         return Z::objeto([
             'nombre' => Z::texto(trim: true, min: [1, 'Escribe el nombre del plato'], max: [120, null]),
             'emoji' => Z::opcional(Z::nulable(Z::texto(trim: true, max: [16, null]))),
-            'imagenUrl' => Z::opcional(Z::nulable(Z::texto(trim: true, max: [500, null]))),
+            // Foto del plato: data URL comprimida, GIF animado o una dirección https.
+            'imagenUrl' => Z::opcional(Z::nulable(Z::texto(trim: true, max: [3_000_000, null]))),
             'categoria' => Z::texto(trim: true, min: [1, 'Escribe la categoría'], max: [60, null]),
             'activo' => Z::porDefecto(Z::booleano(), true),
             'orden' => Z::opcional(Z::numero(entero: true, min: [0, null])),
