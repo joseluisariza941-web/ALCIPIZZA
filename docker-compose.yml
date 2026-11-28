@@ -24,6 +24,133 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-    restart: unless-stopped
+    restart: "no"
+
+  # Crea las tablas y los datos iniciales (idempotente) y termina.
+  migrar:
+    image: node:22
+    working_dir: /app/server
+    command: sh -c "npm ci && npm run migrate && npm run seed"
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-alcipizza}
+      DB_USER: ${DB_USER:-alcipizza}
+      DB_PASSWORD: ${DB_PASSWORD:-Alcipizza_Dev_2026}
+      # Claves de desarrollo, solo para crear usuarios iniciales en una base vacía
+      DEV_USER: dev
+      DEV_PASS: ${DEV_PASS:-Dev_Alcipizza_2026}
+      ADMIN_USER: admin
+      ADMIN_PASS: ${ADMIN_PASS:-Admin_Alcipizza_2026}
+      MESERA_USER: ana
+      MESERA_PASS: ${MESERA_PASS:-Mesera_Alcipizza_2026}
+    volumes:
+      - ./server:/app/server
+      - /app/server/node_modules
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  # API en PHP (php -S + dev-router.php), conectada al MySQL del compose.
+  api:
+    build:
+      context: ./docker
+      dockerfile: php.Dockerfile
+    working_dir: /app/php-api
+    command: php -S 0.0.0.0:8080 -t public public/dev-router.php
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-alcipizza}
+      DB_USER: ${DB_USER:-alcipizza}
+      DB_PASSWORD: ${DB_PASSWORD:-Alcipizza_Dev_2026}
+      APP_ENV: dev
+      ALCI_ENV_FILE: /app/php-api/.env-inexistente # no leer php-api/.env del equipo
+      PHP_CLI_SERVER_WORKERS: "4"
+    volumes:
+      - ./php-api:/app/php-api
+    ports:
+      - "${API_PORT:-8180}:8080"
+    depends_on:
+      migrar:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # Vite con recarga en caliente; /api va al servicio api.
+  web:
+    image: node:22
+    working_dir: /app/client
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    environment:
+      VITE_API_TARGET: http://api:8080
+      VITE_USE_POLLING: "1"
+    volumes:
+      - ./client:/app/client
+      - /app/client/node_modules
+    ports:
+      - "${WEB_PORT:-5180}:5173"
+    depends_on:
+      - api
+    restart: "no"
+
+  # ---- Pruebas (perfil "pruebas": no arrancan con "docker compose up -d") ----
+  # Crea las bases de pruebas y da permisos al usuario de la app (idempotente) y termina.
+  pruebas-bd:
+    image: mysql:8.4
+    profiles: ["pruebas"]
+    command: >
+      mysql -h mysql -uroot -p${MYSQL_ROOT_PASSWORD:-root_Alcipizza_2026} -e
+      "CREATE DATABASE IF NOT EXISTS alcipizza_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+      CREATE DATABASE IF NOT EXISTS alcipizza_test_d CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+      GRANT ALL PRIVILEGES ON alcipizza_test.* TO '${DB_USER:-alcipizza}'@'%';
+      GRANT ALL PRIVILEGES ON alcipizza_test_d.* TO '${DB_USER:-alcipizza}'@'%';
+      FLUSH PRIVILEGES;"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  # Pruebas de la API (server/, vitest): levantan sus propios php -S contra mysql.
+  pruebas-api: &pruebas
+    image: alcipizza-pruebas:dev
+    build:
+      context: ./docker
+      dockerfile: pruebas.Dockerfile
+    profiles: ["pruebas"]
+    working_dir: /app/server
+    command: sh -c "npm ci --no-audit --no-fund && npm test"
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USER: ${DB_USER:-alcipizza}
+      DB_PASSWORD: ${DB_PASSWORD:-Alcipizza_Dev_2026}
+      CI: "1"
+    volumes:
+      - ./server:/app/server
+      - ./client:/app/client
+      - ./php-api:/app/php-api
+      - pruebas_server_modules:/app/server/node_modules
+      - pruebas_client_modules:/app/client/node_modules
+    depends_on:
+      pruebas-bd:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # Pruebas unitarias de React (client/, vitest).
+  pruebas-cliente:
+    <<: *pruebas
+    working_dir: /app/client
+    command: sh -c "npm ci --no-audit --no-fund && npx vitest run"
+
+  # Pruebas E2E (Playwright + Chromium): compila el cliente y levanta php -S en el puerto 3600.
+  pruebas-e2e:
+    <<: *pruebas
+    working_dir: /app/client
+    command: sh -c "npm ci --no-audit --no-fund && (cd ../server && npm ci --no-audit --no-fund) && npm run e2e"
+    ipc: host
+
 volumes:
   mysqldata:
+  pruebas_server_modules:
+  pruebas_client_modules:

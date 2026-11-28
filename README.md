@@ -24,6 +24,39 @@ php -S 127.0.0.1:8080 -t php-api/public php-api/public/dev-router.php   # API (u
 cd client && npm install && npm run dev                                  # http://localhost:5173
 ```
 
+## Correr todo en Docker
+
+Levanta MySQL, las migraciones, la API en PHP y la interfaz (Vite con recarga en caliente) con un solo comando:
+
+```sh
+docker compose up -d --build   # primera vez (después basta "docker compose up -d")
+docker compose stop            # apaga todo; los datos quedan en el volumen mysqldata
+```
+
+| Servicio | URL / puerto |
+| --- | --- |
+| Interfaz (web) | http://localhost:5180 (usa `/api` hacia la API) |
+| API PHP | http://localhost:8180/api/health |
+| MySQL | 127.0.0.1:3310 |
+
+- `migrar` crea las tablas y los datos iniciales (es idempotente) y termina solo. En una base vacía crea los usuarios `dev`, `admin` y `ana` con las claves de desarrollo definidas en `docker-compose.yml`; si la base ya tiene usuarios, no los toca.
+- Los puertos se pueden cambiar con `WEB_PORT`, `API_PORT` y `MYSQL_PORT`.
+- Nada arranca automáticamente al iniciar Docker Desktop: todos los servicios tienen `restart: "no"`, así que hay que encenderlos con `docker compose up -d`.
+
+### Pruebas en Docker (sin instalar PHP ni Node en el equipo)
+
+Las pruebas viven en el perfil `pruebas`, así que `docker compose up -d` sigue levantando solo la aplicación. Cada comando levanta MySQL si hace falta, crea las bases de pruebas (`alcipizza_test` y `alcipizza_test_d`) y las reconstruye; los `node_modules` quedan en volúmenes de Docker, nunca en tu carpeta de Windows.
+
+```sh
+docker compose --profile pruebas run --rm pruebas-api       # API (server/, vitest): unos 8-9 minutos
+docker compose --profile pruebas run --rm pruebas-cliente   # React (client/, vitest)
+docker compose --profile pruebas run --rm pruebas-e2e       # E2E (Playwright + Chromium)
+```
+
+- Córrelas una tras otra, no al mismo tiempo: comparten la base de pruebas y la reconstruyen.
+- La primera vez se construye la imagen `alcipizza-pruebas` (Node 22 + PHP 8.2 + Chromium); tarda unos minutos.
+- Al terminar, `docker compose stop` apaga MySQL.
+
 ## Pruebas
 
 ```sh
