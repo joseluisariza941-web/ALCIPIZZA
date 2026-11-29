@@ -34,6 +34,15 @@ describe('Pestaña Reporte', () => {
     expect(kpi('Compras web')).toBe('1');
   });
 
+  it('desglosa las ventas por tamaño', async () => {
+    mockApi({ ...base, 'GET /api/reportes/ventas': { ...rep, porTamano: [{ nombre: 'Pizza Hawaiana', variante: 'Mediana', cantidad: 2, total: 60000 }] } });
+    renderWith(<Reporte />);
+    const t = (await screen.findByRole('heading', { name: 'Detalle por tamaño' })).closest('.card');
+    expect(within(t).getByText('Pizza Hawaiana')).toBeTruthy();
+    expect(within(t).getByText('Mediana')).toBeTruthy();
+    expect(within(t).getByText('$60.000')).toBeTruthy();
+  });
+
   it('muestra el plato estrella y la bebida sin ventas', async () => {
     mockApi(base);
     renderWith(<Reporte />);

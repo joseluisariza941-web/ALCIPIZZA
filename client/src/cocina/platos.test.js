@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validarPlato, platoAForm, platoABody, idsExtras, validarExtra, pillIngrediente } from './platos.js';
+import { validarPlato, platoAForm, platoABody, idsExtras, validarExtra, pillIngrediente, TAMANOS_PIZZA } from './platos.js';
 import { insumos, platos } from './fixtures.js';
 
 const form = (o = {}) => ({
@@ -112,5 +112,11 @@ describe('validarExtra (addX / xe originales)', () => {
     expect(validarExtra({ ...f, unidad: 'und' }, insumos)).toEqual({ error: 'Usa el mismo tipo de unidad que el inventario (g)' });
     expect(validarExtra({ ...f, insumo: 'Gaseosa', cantidad: '1', unidad: '', precio: '1000' }, insumos).body)
       .toEqual({ nombre: 'Queso extra', insumoId: 4, cantidad: 1, unidad: 'und', precio: 1000, grupo: null });
+  });
+});
+
+describe('Tamaños de pizza', () => {
+  it('Personal, Mediana y Familiar con su consumo respecto a la receta', () => {
+    expect(TAMANOS_PIZZA.map(t => [t.nombre, t.multiplicador])).toEqual([['Personal', '0.5'], ['Mediana', '1'], ['Familiar', '1.5']]);
   });
 });

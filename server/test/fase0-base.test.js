@@ -43,7 +43,7 @@ describe('Fase 0 · base de datos y API', () => {
     await db.seed.run();
     const [{ n }] = await db('platos').count({ n: '*' });
     const [{ u }] = await db('usuarios').count({ u: '*' });
-    expect(Number(n)).toBe(8);
+    expect(Number(n)).toBe(15); // 8 del menú + 7 tipos de pizza (inactivos) de la carga inicial
     expect(Number(u)).toBe(3);
   });
 

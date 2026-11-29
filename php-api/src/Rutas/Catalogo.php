@@ -103,6 +103,11 @@ final class Catalogo
         if (count(array_unique($ingIds)) !== count($ingIds)) throw new HttpError(400, 'Hay un ingrediente repetido');
         $nombres = array_map(fn($v) => mb_strtolower($v['nombre']), $b['variantes']);
         if (count(array_unique($nombres)) !== count($nombres)) throw new HttpError(400, 'Hay un tamaño repetido');
+        if ($b['activo']) {
+            foreach ($b['variantes'] as $v) {
+                if ($v['precio'] <= 0) throw new HttpError(400, "Pon el precio del tamaño {$v['nombre']} antes de activar el plato");
+            }
+        }
         $ex = array_values(array_unique($b['extras']));
         if ($ex && (int) Db::valor('SELECT COUNT(*) FROM extras WHERE eliminado_en IS NULL AND id IN (' . Db::marcas($ex) . ')', $ex) !== count($ex)) {
             throw new HttpError(400, 'Hay un extra que no existe');

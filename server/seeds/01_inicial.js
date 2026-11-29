@@ -3,6 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { sembrarPizzas } from '../migrations/20261129060000_pizzas_tipos_tamanos.js';
 
 const menu = JSON.parse(await readFile(new URL('./data/menu.json', import.meta.url), 'utf8'));
 
@@ -106,6 +107,7 @@ async function usuarios(knex) {
 /** @param {import('knex').Knex} knex */
 export async function seed(knex) {
   await catalogo(knex);
+  await sembrarPizzas(knex); // tipos de pizza inactivos y con precio 0 hasta que la cocina los complete
   await ajustes(knex);
   await usuarios(knex);
 }

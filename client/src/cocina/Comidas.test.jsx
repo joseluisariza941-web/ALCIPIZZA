@@ -91,6 +91,19 @@ describe('Comidas: platos y bebidas', () => {
     expect(md.getAllByPlaceholderText('Tamaño (ej: Mediana)')).toHaveLength(1);
   });
 
+  it('el botón de pizza arma Personal, Mediana y Familiar y conserva el precio ya escrito', async () => {
+    mockApi(base);
+    renderWith(<Comidas />);
+    await userEvent.click(await screen.findByRole('button', { name: '+ Nuevo plato' }));
+    const md = within(screen.getByRole('heading', { name: 'Nuevo plato' }).closest('.card'));
+    await userEvent.type(md.getByPlaceholderText('Tamaño (ej: Mediana)'), 'Mediana');
+    await userEvent.type(md.getByPlaceholderText('Precio'), '30000');
+    await userEvent.click(md.getByRole('button', { name: /Tamaños de pizza/ }));
+    expect(md.getAllByPlaceholderText('Tamaño (ej: Mediana)').map(i => i.value)).toEqual(['Personal', 'Mediana', 'Familiar']);
+    expect(md.getAllByPlaceholderText('Precio').map(i => i.value)).toEqual(['', '30000', '']);
+    expect(md.getAllByPlaceholderText('Consumo').map(i => i.value)).toEqual(['0.5', '1', '1.5']);
+  });
+
   it('muestra el error de validación y no envía', async () => {
     const f = mockApi(base);
     renderWith(<Comidas />);

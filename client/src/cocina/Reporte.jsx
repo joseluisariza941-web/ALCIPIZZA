@@ -7,7 +7,7 @@ import { HistorialCompras } from './Inventario.jsx';
 import Facturas from './Facturas.jsx';
 import { ReiniciarReportes } from './Ajustes.jsx';
 
-const VACIO = { total: 0, pedidos: 0, compras: 0, porPlato: [], porMetodo: [], porDia: [] };
+const VACIO = { total: 0, pedidos: 0, compras: 0, porPlato: [], porTamano: [], porMetodo: [], porDia: [] };
 
 /** Tarjeta de plato/bebida estrella (star original). */
 function Estrella({ e, bebida, titulo }) {
@@ -134,6 +134,17 @@ export default function Reporte() {
           </tbody>
         </table>
       </div>
+      {(d.porTamano || []).some(x => x.variante) && (
+        <div className="card scr" style={{ marginBottom: '1rem' }}>
+          <h3>Detalle por tamaño</h3>
+          <table>
+            <thead><tr><th>Plato</th><th>Tamaño</th><th>Cantidad</th><th>Total</th></tr></thead>
+            <tbody>
+              {d.porTamano.map(p => <tr key={p.nombre + '|' + p.variante}><td>{p.nombre}</td><td>{p.variante}</td><td>{p.cantidad}</td><td>{money(p.total)}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+      )}
       <div className="card scr" style={{ marginBottom: '1rem' }}>
         <h3>Ventas por método de pago</h3>
         <table>

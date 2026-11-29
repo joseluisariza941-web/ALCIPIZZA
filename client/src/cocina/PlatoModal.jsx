@@ -3,7 +3,7 @@ import Medio from '../components/Medio.jsx';
 import { api } from '../api.js';
 import { isBebida, money } from './util.js';
 import SelectUnidad from './SelectUnidad.jsx';
-import { platoAForm, validarPlato } from './platos.js';
+import { platoAForm, validarPlato, TAMANOS_PIZZA } from './platos.js';
 import { leerMedio } from './imagen.js';
 import { aviso, exito, toastError } from './toast.js';
 
@@ -64,10 +64,12 @@ export default function PlatoModal({ plato, platos, extras, insumos, onCerrar, o
           ))}
         </div>
         <button className="btn s y" style={{ marginTop: '.5rem' }} onClick={() => set('variantes', [...f.variantes, { nombre: '', precio: '', multiplicador: '1' }])}>+ Tamaño</button>
+        <button className="btn s y" style={{ marginTop: '.5rem', marginLeft: '.4rem' }} title="Personal 0.5 · Mediana 1 · Familiar 1.5 (la receta se escribe para la Mediana)"
+          onClick={() => set('variantes', TAMANOS_PIZZA.map(t => f.variantes.find(v => v.nombre.trim().toLowerCase() === t.nombre.toLowerCase()) || { ...t }))}>🍕 Tamaños de pizza</button>
 
         {!beb && (
           <div id="isec">
-            <label>¿Qué lleva? <small>(cantidad por unidad, en la unidad del insumo)</small></label>
+            <label>¿Qué lleva? <small>(cantidad por unidad, en la unidad del insumo; en pizzas, para la Mediana)</small></label>
             <datalist id="il">{noSalsas.map(x => <option key={x.id}>{x.nombre}</option>)}</datalist>
             <div id="ig">
               {f.ingredientes.map((g, i) => (

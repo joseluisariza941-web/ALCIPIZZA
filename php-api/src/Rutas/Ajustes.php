@@ -339,6 +339,10 @@ final class Ajustes
             $porPlato = Db::todos('SELECT i.nombre, COUNT(*) AS cantidad, SUM(i.precio_unitario) AS total '
                 . sprintf($ventas, 'INNER JOIN pedido_items i ON i.pedido_id = p.id')
                 . ' GROUP BY i.nombre ORDER BY `total` DESC, i.nombre ASC', [$d, $h]);
+            // Por tipo y tamaño ("Pizza Hawaiana" · "Mediana"); los combos no tienen tamaño y ya salen en porPlato.
+            $porTamano = Db::todos('SELECT i.nombre, i.variante, COUNT(*) AS cantidad, SUM(i.precio_unitario) AS total '
+                . sprintf($ventas, 'INNER JOIN pedido_items i ON i.pedido_id = p.id')
+                . ' AND i.combo_id IS NULL AND i.variante IS NOT NULL GROUP BY i.nombre, i.variante ORDER BY i.nombre ASC, `total` DESC', [$d, $h]);
             $porMetodo = Db::todos("SELECT COALESCE(m.nombre, 'Sin método') AS metodo, SUM(p.total) AS total "
                 . sprintf($ventas, 'LEFT JOIN metodos_pago m ON m.codigo = p.metodo_pago')
                 . ' GROUP BY m.nombre ORDER BY `total` DESC', [$d, $h]);
@@ -350,6 +354,7 @@ final class Ajustes
                 'cobrado' => self::n($tot['cobrado']), 'porCobrar' => Fmt::num(self::n($tot['total']) - self::n($tot['cobrado'])),
                 'comprasWeb' => self::n($tot['web']),
                 'porPlato' => array_map(fn($x) => ['nombre' => $x['nombre'], 'cantidad' => self::n($x['cantidad']), 'total' => self::n($x['total'])], $porPlato),
+                'porTamano' => array_map(fn($x) => ['nombre' => $x['nombre'], 'variante' => $x['variante'], 'cantidad' => self::n($x['cantidad']), 'total' => self::n($x['total'])], $porTamano),
                 'porMetodo' => array_map(fn($x) => ['metodo' => $x['metodo'], 'total' => self::n($x['total'])], $porMetodo),
                 'porDia' => array_map(fn($x) => ['fecha' => $x['fecha'], 'total' => self::n($x['total'])], $porDia),
                 'compras' => self::n($compras),

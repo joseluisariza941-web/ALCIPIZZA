@@ -4,6 +4,13 @@ import { unidadesCompatibles } from './unidades.js';
 
 const porNombre = (insumos, n) => insumos.find(x => x.nombre.trim().toLowerCase() === String(n).trim().toLowerCase());
 
+/** Tamaños de una pizza con su consumo respecto a la receta (que se escribe para la Mediana). */
+export const TAMANOS_PIZZA = [
+  { nombre: 'Personal', precio: '', multiplicador: '0.5' },
+  { nombre: 'Mediana', precio: '', multiplicador: '1' },
+  { nombre: 'Familiar', precio: '', multiplicador: '1.5' },
+];
+
 /** Ids de los extras ofrecidos por un plato (acepta objetos Extra o ids). */
 export const idsExtras = p => (p?.extras || []).map(e => (typeof e === 'object' ? e.id : e));
 

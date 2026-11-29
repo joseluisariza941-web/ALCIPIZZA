@@ -70,6 +70,7 @@ export async function instantanea() {
   const cfg = await db('config').where({ clave: 'general' }).first();
   const insumos = await db('insumos').select('id', 'stock', 'stock_referencia', 'costo', 'surtidor_id', 'eliminado_en');
   const metodos = await db('metodos_pago');
+  const platosInactivos = (await db('platos').where({ activo: false }).select('id')).map(p => p.id);
   const max = {};
   for (const t of ['pedidos', 'compras', 'platos', 'extras', 'insumos', 'surtidores', 'categorias', 'usuarios', 'promociones']) {
     max[t] = (await db(t).max({ m: 'id' }).first()).m ?? 0;
@@ -86,6 +87,7 @@ export async function instantanea() {
     await db('metodos_pago').whereNotIn('codigo', metodos.map(m => m.codigo)).del();
     for (const m of metodos) await db('metodos_pago').where({ codigo: m.codigo }).update(m);
     await db('platos').update({ activo: true, eliminado_en: null });
+    if (platosInactivos.length) await db('platos').whereIn('id', platosInactivos).update({ activo: false }); // los que nacieron inactivos (tipos de pizza) siguen así
     await db('extras').update({ eliminado_en: null });
     await db('surtidores').update({ eliminado_en: null });
     await db('promociones').update({ eliminado_en: null });
