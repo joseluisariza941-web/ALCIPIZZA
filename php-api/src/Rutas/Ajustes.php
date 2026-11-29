@@ -22,13 +22,91 @@ final class Ajustes
                 largo: [7, 'Debe haber horario para los 7 días (lunes a domingo)'])),
             'logo' => Z::opcional(Z::texto(max: [3_000_000, null])), // URL, ruta propia o imagen en data URL
             'bg' => Z::opcional(Z::texto(max: [3_000_000, null])),
-            'sonido' => Z::opcional(Z::enumeracion(Config::SONIDOS, 'Sonido no válido (' . implode(', ', Config::SONIDOS) . ')')),
+            'sonido' => Z::opcional(Z::texto('Sonido no válido', max: [20, 'Sonido no válido'])), // integrado o u<id> (propio); se revisa al guardar
             'domiciliosActivos' => Z::opcional(Z::booleano()),
+            'pedidosWebActivos' => Z::opcional(Z::booleano()),
+            'domicilioMinimo' => Z::opcional(Z::numero(entero: true, min: [0, 'El domicilio mínimo no es válido'], max: [100_000_000, 'El domicilio mínimo no es válido'])),
+            'mesaColores' => self::coloresSchema(),
+            'redes' => Z::opcional(Z::objeto([
+                'facebook' => Z::opcional(Z::texto(trim: true, max: [300, null])),
+                'instagram' => Z::opcional(Z::texto(trim: true, max: [300, null])),
+                'ubicacionTexto' => Z::opcional(Z::texto(trim: true, max: [120, null])),
+                'ubicacionUrl' => Z::opcional(Z::texto(trim: true, max: [300, null])),
+                'resenaUrl' => Z::opcional(Z::texto(trim: true, max: [300, null])),
+            ], estricto: true)),
             'puntosActivos' => Z::opcional(Z::booleano()),
             'puntosPorMil' => Z::opcional(Z::numero(entero: true, min: [0, 'Puntos por cada $1.000 no válidos'], max: [1000, null])),
             'puntosCanje' => Z::opcional(Z::numero(entero: true, min: [1, 'Puntos por canje no válidos'], max: [100000, null])),
             'descuentoCanje' => Z::opcional(Z::numero(entero: true, min: [0, 'Descuento por canje no válido'], max: [10000000, null])),
         ], estricto: true);
+    }
+
+    /** Colores por mesa: { "1": "#rrggbb", ... } (mesa de 1 a 999). */
+    private static function coloresSchema(): \Closure
+    {
+        return Z::opcional(function (mixed $v, array $path, array &$is) {
+            if (!is_array($v) || ($v !== [] && array_is_list($v))) { Z::issue($is, 'Los colores de las mesas no son válidos', $path); return $v; }
+            $out = [];
+            foreach ($v as $k => $c) {
+                if (!preg_match('/^[1-9]\d{0,2}$/', (string) $k) || !is_string($c) || !preg_match('/^#[0-9a-fA-F]{6}$/', $c)) {
+                    Z::issue($is, 'Color de mesa no válido (usa el formato #rrggbb)', [...$path, (string) $k]);
+                    continue;
+                }
+                $out[(string) $k] = strtolower($c);
+            }
+            return $out;
+        });
+    }
+
+    /** Enlaces de redes: vacío o https (nunca javascript: ni otros esquemas). */
+    private static function revisarRedes(array $redes): void
+    {
+        foreach (['facebook', 'instagram', 'ubicacionUrl', 'resenaUrl'] as $k) {
+            $u = $redes[$k] ?? '';
+            if ($u !== '' && !preg_match('#^https://[^\s<>"\']+$#i', $u)) {
+                throw new HttpError(400, 'El enlace debe empezar por https://', 'VALIDACION', [['path' => ['redes', $k], 'message' => 'El enlace debe empezar por https://']]);
+            }
+        }
+    }
+
+    /** El sonido debe ser uno integrado o uno propio vigente (u<id>, no archivado). */
+    private static function revisarSonido(string $id): void
+    {
+        $ok = in_array($id, Config::SONIDOS, true)
+            || (preg_match('/^u(\d+)$/', $id, $m) && Db::valor('SELECT id FROM sonidos WHERE id = ? AND eliminado_en IS NULL', [(int) $m[1]]) !== null);
+        if (!$ok) throw new HttpError(400, 'Sonido no válido (' . implode(', ', Config::SONIDOS) . ' o uno propio)', 'VALIDACION', [['path' => ['sonido'], 'message' => 'Sonido no válido']]);
+    }
+
+    private const MAX_AUDIO = 8 * 1024 * 1024;
+
+    /** Audio en data URL (mp3, wav u ogg, máx. 8 MB ya decodificado). Devuelve [mime, data URL normalizada]. */
+    private static function revisarAudio(string $url): array
+    {
+        $mal = fn(string $m) => new HttpError(400, $m, 'VALIDACION', [['path' => ['audioUrl'], 'message' => $m]]);
+        if (!preg_match('#^data:audio/[a-z0-9.+-]+;base64,#i', $url, $m)) throw $mal('El archivo no es un audio válido (usa MP3, WAV u OGG)');
+        $bin = base64_decode(substr($url, strlen($m[0])), true);
+        if ($bin === false || $bin === '') throw $mal('El archivo de audio está dañado');
+        if (strlen($bin) > self::MAX_AUDIO) throw $mal('El audio pesa más de 8 MB. Elige uno más corto');
+        $cab = substr($bin, 0, 12);
+        $mime = match (true) {
+            str_starts_with($cab, 'OggS') => 'audio/ogg',
+            str_starts_with($cab, 'RIFF') && substr($cab, 8, 4) === 'WAVE' => 'audio/wav',
+            str_starts_with($cab, 'ID3'), strlen($cab) > 1 && ord($cab[0]) === 0xFF && (ord($cab[1]) & 0xE0) === 0xE0 => 'audio/mpeg',
+            default => null,
+        };
+        if (!$mime) throw $mal('Formato no admitido. Usa MP3, WAV u OGG');
+        return [$mime, "data:$mime;base64," . base64_encode($bin)];
+    }
+
+    private static function sonido(int $id, bool $incluirEliminados = false): ?array
+    {
+        return Db::uno('SELECT * FROM sonidos WHERE id = ?' . ($incluirEliminados ? '' : ' AND eliminado_en IS NULL'), [$id]);
+    }
+
+    private static function aSonido(array $s): array
+    {
+        return Archivo::marcar(['id' => (int) $s['id'], 'codigo' => 'u' . $s['id'], 'nombre' => $s['nombre'], 'mime' => $s['mime'],
+            'creadoEn' => Fmt::iso($s['creado_en'])], $s);
     }
 
     /** Imagen del QR: URL https o data URL png/jpeg/webp/gif (máximo 700.000 caracteres, lo valida el esquema). */
@@ -108,10 +186,74 @@ final class Ajustes
             Auth::rol($req, 'cocina');
             $cambios = Z::validar(self::configSchema(), $req->body);
             foreach (['logo', 'bg'] as $k) if (array_key_exists($k, $cambios)) self::revisarImagen($cambios[$k], $k);
-            $cfg = array_replace(Config::leer(), $cambios);
+            if (isset($cambios['sonido'])) self::revisarSonido($cambios['sonido']);
+            $actual = Config::leer();
+            if (isset($cambios['redes'])) {
+                $cambios['redes'] = array_replace(is_array($actual['redes'] ?? null) ? $actual['redes'] : [], $cambios['redes']);
+                self::revisarRedes($cambios['redes']);
+            }
+            if (array_key_exists('mesaColores', $cambios) && !$cambios['mesaColores']) $cambios['mesaColores'] = new \stdClass();
+            $cfg = array_replace($actual, $cambios);
             Config::guardar($cfg);
             Bitacora::registrar($req, 'Cambió los ajustes (' . (implode(', ', array_keys($cambios)) ?: 'sin cambios') . ')');
             return $cfg ?: new \stdClass();
+        });
+
+        // Sonidos de aviso propios: el audio vive en la base (data URL), nunca en archivos. Se archivan, no se borran.
+        $r->get('/api/sonidos', function (Request $req) {
+            Auth::rol($req, 'cocina');
+            $filas = Db::todos('SELECT id, nombre, mime, creado_en, eliminado_en FROM sonidos WHERE eliminado_en IS '
+                . (Archivo::eliminados($req) === 'eliminados' ? 'NOT NULL' : 'NULL') . ' ORDER BY id');
+            return array_map([self::class, 'aSonido'], $filas);
+        });
+
+        $r->get('/api/sonidos/:id/audio', function (Request $req, array $p) {
+            Auth::rol($req, 'cocina');
+            $s = self::sonido((int) $p['id'], true);
+            if (!$s) throw new HttpError(404, 'Sonido no encontrado');
+            return ['id' => (int) $s['id'], 'mime' => $s['mime'], 'audioUrl' => $s['audio']];
+        });
+
+        $r->post('/api/sonidos', function (Request $req) {
+            Auth::rol($req, 'cocina');
+            $b = Z::validar(Z::objeto([
+                'nombre' => Z::texto('Escribe el nombre del sonido', trim: true, min: [1, 'Escribe el nombre del sonido'], max: [60, null]),
+                'audioUrl' => Z::texto('Elige un archivo de audio', max: [12_000_000, 'El audio pesa más de 8 MB. Elige uno más corto']),
+            ], estricto: true), $req->body);
+            [$mime, $url] = self::revisarAudio($b['audioUrl']);
+            $id = Db::insertar('sonidos', ['nombre' => $b['nombre'], 'mime' => $mime, 'audio' => $url]);
+            Bitacora::registrar($req, "Agregó el sonido {$b['nombre']}");
+            return Respuesta::con(201, self::aSonido(self::sonido($id)));
+        });
+
+        $r->put('/api/sonidos/:id', function (Request $req, array $p) {
+            Auth::rol($req, 'cocina');
+            $s = self::sonido((int) $p['id']);
+            if (!$s) throw new HttpError(404, 'Sonido no encontrado');
+            $b = Z::validar(Z::objeto(['nombre' => Z::texto('Escribe el nombre del sonido', trim: true, min: [1, 'Escribe el nombre del sonido'], max: [60, null])], estricto: true), $req->body);
+            Db::actualizar('sonidos', ['nombre' => $b['nombre']], 'id = ?', [$s['id']]);
+            Bitacora::registrar($req, "Renombró el sonido {$s['nombre']} a {$b['nombre']}");
+            return self::aSonido(self::sonido((int) $s['id']));
+        });
+
+        $r->delete('/api/sonidos/:id', function (Request $req, array $p) {
+            Auth::rol($req, 'cocina');
+            $s = self::sonido((int) $p['id']);
+            if (!$s) throw new HttpError(404, 'Sonido no encontrado');
+            Db::ejecutar('UPDATE sonidos SET eliminado_en = NOW() WHERE id = ?', [$s['id']]);
+            $cfg = Config::leer();
+            if (($cfg['sonido'] ?? null) === 'u' . $s['id']) { $cfg['sonido'] = 'campana'; Config::guardar($cfg); }
+            Bitacora::registrar($req, "Archivó el sonido {$s['nombre']}");
+            return ['ok' => true];
+        });
+
+        $r->post('/api/sonidos/:id/restaurar', function (Request $req, array $p) {
+            Auth::rol($req, 'cocina');
+            $s = self::sonido((int) $p['id'], true);
+            if (!$s || empty($s['eliminado_en'])) throw new HttpError(404, 'Sonido no encontrado');
+            Db::ejecutar('UPDATE sonidos SET eliminado_en = NULL WHERE id = ?', [$s['id']]);
+            Bitacora::registrar($req, "Restauró el sonido {$s['nombre']}");
+            return self::aSonido(self::sonido((int) $s['id']));
         });
 
         $r->get('/api/metodos-pago', function (Request $req) {
@@ -214,7 +356,7 @@ final class Ajustes
 
         // r.use(['/config', '/metodos-pago', '/reportes'], requireRole('cocina')): el resto pide rol antes del 404.
         foreach (['get', 'post', 'put', 'patch', 'delete'] as $m) {
-            $r->$m('/api/(config|metodos-pago|reportes)(/.*)?', function (Request $req) {
+            $r->$m('/api/(config|metodos-pago|reportes|sonidos)(/.*)?', function (Request $req) {
                 Auth::rol($req, 'cocina');
                 throw new HttpError(404, 'Ruta no encontrada');
             });

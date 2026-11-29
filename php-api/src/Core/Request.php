@@ -38,11 +38,13 @@ final class Request
 
         $body = null;
         if (!in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
-            if ((int) ($headers['content-length'] ?? 0) > 5 * 1024 * 1024) {
+            // Solo la subida de sonidos admite audios de hasta 8 MB (unos 11 MB en base64).
+            $limite = ($method === 'POST' && $path === '/api/sonidos' ? 12 : 5) * 1024 * 1024;
+            if ((int) ($headers['content-length'] ?? 0) > $limite) {
                 throw new HttpError(413, 'La solicitud es demasiado grande');
             }
             $crudo = file_get_contents('php://input') ?: '';
-            if (strlen($crudo) > 5 * 1024 * 1024) throw new HttpError(413, 'La solicitud es demasiado grande');
+            if (strlen($crudo) > $limite) throw new HttpError(413, 'La solicitud es demasiado grande');
             if (trim($crudo) !== '' && str_contains($headers['content-type'] ?? '', 'json')) {
                 try {
                     $body = json_decode($crudo, true, 64, JSON_THROW_ON_ERROR);

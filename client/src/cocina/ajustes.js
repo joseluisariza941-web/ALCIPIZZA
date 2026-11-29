@@ -1,4 +1,6 @@
 // Lógica pura de la pestaña Ajustes.
+import { coloresBody } from '../cliente/mesas.js';
+import { REDES_INICIALES } from '../cliente/redes.js';
 
 /**
  * Cambia la hora de abrir (j=0) o cerrar (j=1) del día i (0 = lunes). Vacío = cerrado (hh original).
@@ -43,5 +45,35 @@ export function configBody(f) {
   if ('puntosPorMil' in b) b.puntosPorMil = ent(b.puntosPorMil, 0, 1000);
   if ('puntosCanje' in b) b.puntosCanje = ent(b.puntosCanje, 1);
   if ('descuentoCanje' in b) b.descuentoCanje = ent(b.descuentoCanje, 0);
+  if ('domicilioMinimo' in b) b.domicilioMinimo = ent(b.domicilioMinimo, 0, 100000000);
+  if ('mesaColores' in b) b.mesaColores = coloresBody(b.mesaColores, b.mesas);
+  if (b.redes) b.redes = Object.fromEntries(Object.keys(REDES_INICIALES).map(k => [k, String(b.redes[k] ?? '').trim()]));
   return b;
 }
+
+export const MAX_AUDIO = 8 * 1024 * 1024;
+const TIPOS_AUDIO = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/ogg', 'application/ogg'];
+
+/**
+ * Revisa el archivo de audio antes de subirlo: mp3, wav u ogg y máximo 8 MB. Devuelve el error o ''.
+ * @param {{name:string, type:string, size:number}} f
+ */
+export function errorAudio(f) {
+  const ext = /\.(mp3|wav|ogg)$/i.test(f.name);
+  if (!TIPOS_AUDIO.includes(f.type) && !ext) return 'Formato no admitido. Usa un archivo MP3, WAV u OGG';
+  if (f.size > MAX_AUDIO) return 'El audio pesa más de 8 MB. Elige uno más corto';
+  return '';
+}
+
+/** Lee un audio como data URL. @param {File} file @returns {Promise<string>} */
+export function leerAudio(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onerror = () => rej(new Error('No se pudo leer ese audio'));
+    r.onload = () => res(String(r.result));
+    r.readAsDataURL(file);
+  });
+}
+
+/** Nombre sugerido para un sonido a partir del archivo. @param {string} nombre */
+export const nombreSonido = nombre => nombre.replace(/\.[^.]+$/, '').trim().slice(0, 60);

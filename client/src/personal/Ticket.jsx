@@ -2,6 +2,8 @@
 import { opcionesDestino, totalCarrito } from './carrito.js';
 import { DetalleItem, Modal, Total } from './componentes.jsx';
 import { pesos } from './formato.js';
+import { DestinoMesa } from '../components/IconoMesa.jsx';
+import { faltaMinimo, textoMinimo } from '../cliente/domicilio.js';
 
 /**
  * @typedef {import('./carrito.js').ItemCarrito} ItemCarrito
@@ -9,10 +11,10 @@ import { pesos } from './formato.js';
  */
 
 /**
- * @param {{ cart:ItemCarrito[], datos:Datos, mesas:number, edit:number, onDatos:(d:Datos)=>void,
+ * @param {{ cart:ItemCarrito[], datos:Datos, mesas:number, edit:number, domicilioMinimo?:number, onDatos:(d:Datos)=>void,
  *   onQuitar:(i:number)=>void, onEnviar:()=>void, onCancelarEdicion:()=>void }} p
  */
-export function Ticket({ cart, datos, mesas, edit, onDatos, onQuitar, onEnviar, onCancelarEdicion }) {
+export function Ticket({ cart, datos, mesas, edit, domicilioMinimo = 0, onDatos, onQuitar, onEnviar, onCancelarEdicion }) {
   const ops = opcionesDestino(mesas);
   const d = ops.includes(datos.destino) ? datos.destino : '';
   const campo = k => e => onDatos({ ...datos, [k]: e.target.value });
@@ -32,6 +34,12 @@ export function Ticket({ cart, datos, mesas, edit, onDatos, onQuitar, onEnviar, 
         <option value="" disabled>Elige la mesa o domicilio…</option>
         {ops.map(o => <option key={o}>{o}</option>)}
       </select></label>
+      {d.startsWith('Mesa') && <p className="sm"><DestinoMesa destino={d} /></p>}
+      {d === 'Domicilio' && textoMinimo(domicilioMinimo) && <p className="sm">{textoMinimo(domicilioMinimo)}</p>}
+      {d === 'Domicilio' && faltaMinimo(totalCarrito(cart), domicilioMinimo) && (
+        <p role="alert" className="sm" style={{ color: '#c4161c' }}>
+          Este pedido no llega al mínimo para domicilio ({pesos(domicilioMinimo)}). Puedes enviarlo, pero avisa al cliente.</p>
+      )}
       {d === 'Domicilio' && <>
         <label>Nombre<input value={datos.cliente} onChange={campo('cliente')} /></label>
         <label>Dirección<input value={datos.direccion} onChange={campo('direccion')} /></label>
@@ -59,7 +67,7 @@ export function Confirmar({ cart, datos, enviando, onConfirmar, onVolver }) {
         <hr />
         <Total valor={totalCarrito(cart)} style={{ fontSize: '1.3rem' }} />
         <p className="sm" style={{ margin: '.5rem 0' }}>
-          {datos.destino}{datos.cliente ? ' · ' + datos.cliente : ''}{datos.direccion ? ' · ' + datos.direccion : ''}{datos.telefono ? ' · 📞 ' + datos.telefono : ''}{datos.celular ? ' · puntos: ' + datos.celular : ''}
+          <DestinoMesa destino={datos.destino} />{datos.cliente ? ' · ' + datos.cliente : ''}{datos.direccion ? ' · ' + datos.direccion : ''}{datos.telefono ? ' · 📞 ' + datos.telefono : ''}{datos.celular ? ' · puntos: ' + datos.celular : ''}
         </p>
         <div className="row">
           <button className="btn" disabled={enviando} onClick={onConfirmar}>✅ Confirmar y enviar</button>

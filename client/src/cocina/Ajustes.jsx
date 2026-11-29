@@ -4,12 +4,15 @@ import { logoDe, usePublicConfig } from '../components/ConfigContext.jsx';
 import Modal from '../components/Modal.jsx';
 import { useCarga } from './hooks.js';
 import { diaApi } from './util.js';
-import { configBody, fijarHora, metodoBody, qrCabe } from './ajustes.js';
+import { configBody, errorAudio, fijarHora, leerAudio, metodoBody, nombreSonido, qrCabe } from './ajustes.js';
+import { colorMesa } from '../cliente/mesas.js';
+import { redesDe } from '../cliente/redes.js';
 import { leerImagen } from './imagen.js';
 import { SONIDOS, beep, fijarSonido } from './sonido.js';
 import { exito, toastError } from './toast.js';
 
 const TEXTOS = [['n', 'Nombre del negocio'], ['w1', 'Título principal'], ['w2', 'Subtítulo'], ['w3', 'Mensaje destacado'], ['w4', 'Sello (Todo a tu gusto)']];
+const REDES_CAMPOS = [['facebook', 'Facebook (enlace)'], ['instagram', 'Instagram (enlace)'], ['ubicacionTexto', 'Texto de la ubicación'], ['ubicacionUrl', 'Enlace de la ubicación (Google Maps)'], ['resenaUrl', 'Enlace para dejar reseña']];
 const PELIGRO = { background: '#c4161c', color: '#fff' };
 
 /** Fila de un método de pago (checkbox + número + QR; efectivo sin número). */
@@ -31,6 +34,99 @@ function Metodo({ m, onCambio, onQr, onEliminar }) {
           <button className="btn s" onClick={() => onEliminar(m)}>Eliminar</button>
         </>
       )}
+    </div>
+  );
+}
+
+/** Sonidos de aviso: integrados y propios (se guardan en la base). Elegir, probar, agregar, renombrar y archivar. */
+function Sonidos({ valor, onElegir }) {
+  const [verArchivados, setVerArchivados] = useState(false);
+  const lista = useCarga(verArchivados ? '/api/sonidos?eliminados=1' : '/api/sonidos', /** @type {any[]} */ ([]));
+  const [nombre, setNombre] = useState('');
+  const [archivo, setArchivo] = useState(/** @type {File|null} */ (null));
+  const [error, setError] = useState('');
+  const [subiendo, setSubiendo] = useState(false);
+
+  function elegirArchivo(e) {
+    const f = e.target.files?.[0] || null;
+    setArchivo(null); setError('');
+    if (!f) return;
+    const err = errorAudio(f);
+    if (err) { setError(err); return; }
+    setArchivo(f);
+    if (!nombre.trim()) setNombre(nombreSonido(f.name));
+  }
+  async function agregar() {
+    if (!archivo) { setError('Elige un archivo de audio'); return; }
+    if (!nombre.trim()) { setError('Escribe un nombre para el sonido'); return; }
+    setSubiendo(true);
+    try {
+      const audioUrl = await leerAudio(archivo);
+      await api.post('/api/sonidos', { nombre: nombre.trim(), audioUrl });
+      exito('Sonido agregado');
+      setNombre(''); setArchivo(null); setError('');
+      lista.recargar();
+    } catch (e) { toastError(e); } finally { setSubiendo(false); }
+  }
+  async function renombrar(s) {
+    const n = prompt('Nombre del sonido', s.nombre)?.trim();
+    if (!n || n === s.nombre) return;
+    try { await api.put(`/api/sonidos/${s.id}`, { nombre: n }); exito('Sonido renombrado'); } catch (e) { toastError(e); }
+    lista.recargar();
+  }
+  async function archivar(s) {
+    if (!confirm(`¿Archivar el sonido ${s.nombre}?`)) return;
+    try {
+      await api.del(`/api/sonidos/${s.id}`);
+      exito('Sonido archivado');
+      if (valor === `u${s.id}`) onElegir('campana');
+    } catch (e) { toastError(e); }
+    lista.recargar();
+  }
+  async function restaurar(s) {
+    try { await api.post(`/api/sonidos/${s.id}/restaurar`, {}); exito('Sonido restaurado'); } catch (e) { toastError(e); }
+    lista.recargar();
+  }
+  const propios = verArchivados ? [] : lista.data;
+  return (
+    <div className="card" style={{ marginBottom: '1rem' }}>
+      <h3>Sonido de pedidos nuevos</h3>
+      <label>Sonido
+        <select value={valor || 'campana'} onChange={e => onElegir(e.target.value)}>
+          {SONIDOS.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+          {propios.map(s => <option key={s.id} value={`u${s.id}`}>{s.nombre}</option>)}
+        </select>
+      </label>
+      <div className="row" style={{ marginTop: '.5rem' }}>
+        {SONIDOS.map(s => <button key={s.id} className="btn s y" aria-label={`Probar ${s.nombre}`} onClick={() => beep(s.id)}>🔊 {s.nombre}</button>)}
+      </div>
+      <h4 style={{ marginTop: '1rem' }}>Agregar sonido</h4>
+      <p className="sm">Sube un archivo MP3, WAV u OGG de hasta 8 MB. Se guarda en el sistema.</p>
+      <label>Nombre del sonido<input value={nombre} maxLength={60} onChange={e => setNombre(e.target.value)} /></label>
+      <input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" aria-label="Archivo de audio" style={{ margin: '.5rem 0' }} onChange={elegirArchivo} />
+      {error && <p role="alert" className="sm" style={{ color: '#c4161c' }}>{error}</p>}
+      <button className="btn s" disabled={subiendo} onClick={agregar}>{subiendo ? 'Subiendo…' : 'Agregar sonido'}</button>
+      <label style={{ margin: '.8rem 0 .4rem' }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={verArchivados} onChange={e => { lista.setData([]); setVerArchivados(e.target.checked); }} /> Ver archivados
+      </label>
+      {lista.data.length === 0 && <p className="sm">{verArchivados ? 'No hay sonidos archivados' : 'Aún no has agregado sonidos propios'}</p>}
+      {lista.data.map(s => (
+        <div className="fg" key={s.id} style={{ flexWrap: 'wrap' }}>
+          <b style={{ minWidth: 140 }}>{s.nombre}</b>
+          {verArchivados
+            ? <button className="btn s y" onClick={() => restaurar(s)}>Restaurar</button>
+            : (
+              <>
+                <button className="btn s y" aria-label={`Probar ${s.nombre}`} onClick={() => beep(`u${s.id}`)}>🔊 Probar</button>
+                <button className="btn s y" aria-label={`Usar ${s.nombre}`} disabled={valor === `u${s.id}`} onClick={() => onElegir(`u${s.id}`)}>
+                  {valor === `u${s.id}` ? 'En uso' : 'Usar'}
+                </button>
+                <button className="btn s y" aria-label={`Renombrar ${s.nombre}`} onClick={() => renombrar(s)}>Renombrar</button>
+                <button className="btn s" aria-label={`Archivar ${s.nombre}`} onClick={() => archivar(s)}>Archivar</button>
+              </>
+            )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -124,6 +220,8 @@ export default function Ajustes() {
     mp.recargar(); pub.recargar?.();
   }
   const puntos = !!f.puntosActivos;
+  const redes = redesDe(f);
+  const colores = f.mesaColores;
 
   return (
     <>
@@ -178,23 +276,27 @@ export default function Ajustes() {
           : mp.data.map(m => <Metodo key={m.codigo} m={m} onCambio={cambiarMetodo} onQr={subirQr} onEliminar={eliminarMetodo} />)}
       </div>
       <div className="card" style={{ marginBottom: '1rem' }}>
+        <h3>Pedidos por la web</h3>
+        <label style={{ margin: 0 }}>
+          <input type="checkbox" style={{ width: 'auto' }} checked={f.pedidosWebActivos !== false} onChange={e => campo('pedidosWebActivos', e.target.checked)} /> Recibir pedidos por la web
+        </label>
+        <p className="sm">Si lo apagas, el cliente verá un aviso y no podrá enviar pedidos desde la página. Los pedidos del personal siguen funcionando.</p>
+      </div>
+      <div className="card" style={{ marginBottom: '1rem' }}>
+        <h3>Redes y ubicación</h3>
+        {REDES_CAMPOS.map(([k, l]) => <label key={k}>{l}<input value={redes[k] ?? ''} onChange={e => campo('redes', { ...redes, [k]: e.target.value })} /></label>)}
+        <p className="sm">Los enlaces deben empezar por https://. Deja vacío para ocultar uno.</p>
+      </div>
+      <div className="card" style={{ marginBottom: '1rem' }}>
         <h3>Domicilios</h3>
         <label style={{ margin: 0 }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={f.domiciliosActivos !== false} onChange={e => campo('domiciliosActivos', e.target.checked)} /> Domicilios activos
         </label>
         <p className="sm">Si lo apagas, los clientes no podrán pedir a domicilio desde la web.</p>
+        <label>Domicilio a partir de ($)<input type="number" min={0} value={f.domicilioMinimo ?? ''} onChange={e => campo('domicilioMinimo', e.target.value)} /></label>
+        <p className="sm">Pedido mínimo para domicilio. Deja 0 o vacío si no hay mínimo.</p>
       </div>
-      <div className="card" style={{ marginBottom: '1rem' }}>
-        <h3>Sonido de pedidos nuevos</h3>
-        <label>Sonido
-          <select value={f.sonido || 'campana'} onChange={e => campo('sonido', e.target.value)}>
-            {SONIDOS.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-          </select>
-        </label>
-        <div className="row" style={{ marginTop: '.5rem' }}>
-          {SONIDOS.map(s => <button key={s.id} className="btn s y" aria-label={`Probar ${s.nombre}`} onClick={() => beep(s.id)}>🔊 {s.nombre}</button>)}
-        </div>
-      </div>
+      <Sonidos valor={f.sonido} onElegir={v => campo('sonido', v)} />
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h3>Puntos de fidelidad</h3>
         <p className="sm">El cliente suma puntos por lo que paga y los canjea en caja por descuento. Se identifica con su celular.</p>
@@ -214,6 +316,20 @@ export default function Ajustes() {
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h3>Mesas</h3>
         <label>Cantidad de mesas<input type="number" min={1} value={f.mesas ?? ''} onChange={e => campo('mesas', e.target.value)} /></label>
+        <p className="sm">Color de cada mesa (se ve en pedidos, tickets y al elegir mesa).</p>
+        {Array.from({ length: Math.min(Math.max(1, Number(f.mesas) || 1), 200) }, (_, i) => i + 1).map(n => {
+          const propio = !Array.isArray(colores) && colores?.[String(n)];
+          return (
+            <div className="fg" key={n}>
+              <b style={{ minWidth: 80 }}>Mesa {n}</b>
+              <input type="color" style={{ width: 56, padding: 0 }} aria-label={`Color de la mesa ${n}`} value={colorMesa(n, colores)}
+                onChange={e => campo('mesaColores', { ...(Array.isArray(colores) ? {} : colores), [String(n)]: e.target.value })} />
+              {propio && <button className="btn s y" aria-label={`Restablecer color de la mesa ${n}`} onClick={() => {
+                const { [String(n)]: _, ...resto } = colores; campo('mesaColores', resto);
+              }}>Restablecer</button>}
+            </div>
+          );
+        })}
       </div>
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h3>Reportes</h3>

@@ -1,3 +1,4 @@
+import { api } from '../api.js';
 import { toast } from './toast.js';
 
 /** Sonidos de aviso: id, nombre y notas [frecuencia Hz, inicio s, duración s]. Se sintetizan, sin archivos. */
@@ -10,12 +11,35 @@ export const SONIDOS = [
 ];
 
 let actual = 'campana';
-/** Sonido que se toca al llegar un pedido nuevo. @param {string|undefined} id */
-export function fijarSonido(id) { if (SONIDOS.some(s => s.id === id)) actual = /** @type {string} */ (id); }
+
+/** ¿Es un sonido propio (u<id>, guardado en la base)? @param {any} id */
+export const esPropio = id => typeof id === 'string' && /^u\d+$/.test(id);
+
+/** Audios propios ya descargados: id → data URL. */
+const audios = new Map();
+/** Descarga (una vez) el audio de un sonido propio. @param {string} id @returns {Promise<string>} */
+async function audioPropio(id) {
+  if (!audios.has(id)) audios.set(id, (await api.get(`/api/sonidos/${id.slice(1)}/audio`)).audioUrl);
+  return /** @type {string} */ (audios.get(id));
+}
+
+/** Sonido que se toca al llegar un pedido nuevo (integrado o propio). @param {string|undefined} id */
+export function fijarSonido(id) {
+  if (SONIDOS.some(s => s.id === id)) actual = /** @type {string} */ (id);
+  else if (esPropio(id)) { actual = /** @type {string} */ (id); audioPropio(actual).catch(() => {}); }
+}
 
 /** Toca un sonido (el configurado si no se indica). @param {string} [id] */
 export function beep(id = actual) {
-  const s = SONIDOS.find(x => x.id === id) || SONIDOS[0];
+  if (esPropio(id)) {
+    audioPropio(id).then(url => new Audio(url).play()).catch(() => tonos(SONIDOS[0]));
+    return;
+  }
+  tonos(SONIDOS.find(x => x.id === id) || SONIDOS[0]);
+}
+
+/** Sintetiza un sonido integrado. @param {(typeof SONIDOS)[number]} s */
+function tonos(s) {
   try {
     const a = new AudioContext();
     for (const [f, ini, dur] of s.notas) {

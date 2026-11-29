@@ -3,7 +3,9 @@ import { useState } from 'react';
 import DetalleItem from './DetalleItem.jsx';
 import { toast } from './toast.jsx';
 import { api } from '../api.js';
+import { IconoMesa } from './IconoMesa.jsx';
 import { pesos } from '../cliente/formato.js';
+import { faltaMinimo, textoMinimo } from '../cliente/domicilio.js';
 import { DESTINOS, celularValido, normalizarCelular, pideDireccion, pideMesa, pideTelefono, totalCarrito } from '../cliente/carrito.js';
 
 /**
@@ -17,12 +19,13 @@ export const formVacio = (destino = DESTINOS[0], metodoPago = '') =>
  * @param {{ items: import('../cliente/carrito.js').ItemCarrito[], onQuitar: (i:number) => void,
  *   form: import('../cliente/carrito.js').FormPedido, onForm: (f: import('../cliente/carrito.js').FormPedido) => void,
  *   pagos: import('./ConfigContext.jsx').MetodoPago[], mesas: number, onEnviar: () => void, enviando?: boolean,
- *   domiciliosActivos?: boolean, puntos?: import('./ConfigContext.jsx').PuntosPublicos|null,
+ *   domiciliosActivos?: boolean, pedidosActivos?: boolean, domicilioMinimo?: number,
+ *   puntos?: import('./ConfigContext.jsx').PuntosPublicos|null,
  *   cotizacion?: { subtotal:number, descuentoPromo:number, promocion:{id:number,nombre:string}|null, total:number }|null }} p
  */
 export default function PreTicket({
   items, onQuitar, form: f, onForm, pagos, mesas, onEnviar, enviando = false,
-  domiciliosActivos = true, puntos = null, cotizacion = null,
+  domiciliosActivos = true, pedidosActivos = true, domicilioMinimo = 0, puntos = null, cotizacion = null,
 }) {
   const campo = k => e => onForm({ ...f, [k]: e.target.value });
   const cu = pagos.find(x => x.codigo === f.metodoPago);
@@ -30,6 +33,8 @@ export default function PreTicket({
   const [saldo, setSaldo] = useState(/** @type {any} */ (null));
   const [consultando, setConsultando] = useState(false);
   const total = cotizacion ? cotizacion.total : totalCarrito(items);
+  const esDomicilio = f.destino === 'Domicilio';
+  const bajoMinimo = esDomicilio && faltaMinimo(cotizacion ? cotizacion.subtotal : totalCarrito(items), domicilioMinimo);
 
   const consultarPuntos = async () => {
     if (!celularValido(f.celular)) return toast('Escribe un celular válido (10 dígitos que empiezan por 3)', 'aviso');
@@ -68,10 +73,12 @@ export default function PreTicket({
         {destinos.map(o => <option key={o}>{o}</option>)}
       </select></label>
       {!domiciliosActivos && <p className="sm">Por ahora no tenemos domicilios.</p>}
+      {esDomicilio && textoMinimo(domicilioMinimo) && <p className="sm">{textoMinimo(domicilioMinimo)}</p>}
       {pideMesa(f.destino) && <label>Tu mesa<select value={f.mesa} onChange={campo('mesa')}>
         <option value="">Elige tu mesa…</option>
         {Array.from({ length: mesas }, (_, i) => <option key={i} value={String(i + 1)}>Mesa {i + 1}</option>)}
       </select></label>}
+      {pideMesa(f.destino) && f.mesa && <p className="sm"><IconoMesa n={f.mesa} /> Mesa {f.mesa}</p>}
       <label>Nombre<input value={f.cliente} onChange={campo('cliente')} /></label>
       {pideDireccion(f.destino) && <label>Dirección<input value={f.direccion} onChange={campo('direccion')} /></label>}
       {pideTelefono(f.destino) && <label>Teléfono<input type="tel" inputMode="tel" value={f.telefono} onChange={campo('telefono')}
@@ -90,7 +97,15 @@ export default function PreTicket({
       {cu?.numero && <p className="sm">Transfiere a {cu.nombre}: <b>{cu.numero}</b></p>}
       {cu?.qrUrl && <p className="sm"><img src={cu.qrUrl} alt={`QR de pago ${cu.nombre}`} style={{ width: 160, maxWidth: '100%', display: 'block', marginTop: '.4rem' }} /></p>}
       <p className="sm">La mesera cobra al entregarte el pedido.</p>
-      <button className="btn" style={{ width: '100%', marginTop: '.8rem' }} disabled={enviando} onClick={onEnviar}>Enviar pedido</button>
+      {!pedidosActivos
+        ? <p role="alert" className="card" style={{ marginTop: '.8rem', textAlign: 'center' }}><b>Por ahora no recibimos pedidos por la web.</b><br />Puedes pedir en el local o llamarnos.</p>
+        : (
+          <>
+            {bajoMinimo && <p role="alert" className="sm" style={{ color: '#c4161c', marginTop: '.6rem' }}>
+              Para pedir a domicilio el pedido debe ser de {pesos(domicilioMinimo)} o más. Te faltan {pesos(domicilioMinimo - (cotizacion ? cotizacion.subtotal : totalCarrito(items)))}.</p>}
+            <button className="btn" style={{ width: '100%', marginTop: '.8rem' }} disabled={enviando || bajoMinimo} onClick={onEnviar}>Enviar pedido</button>
+          </>
+        )}
     </aside>
   );
 }

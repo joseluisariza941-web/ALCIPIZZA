@@ -1,6 +1,7 @@
 // Configuración pública del local (GET /api/public/config), compartida por <Shell> con sus hijos.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { REDES_INICIALES } from '../cliente/redes.js';
 
 export const LOGO = '/assets/logo.png';
 
@@ -9,6 +10,7 @@ export const CONFIG_INICIAL = {
   n: 'Alcipizza', w1: 'Tu próximo antojo está a un clic', w2: 'Calidad, sabor y amor en cada preparación.',
   w3: 'Descubre nuestro menú y disfruta tus comidas rápidas favoritas', w4: 'Todo a tu gusto', tel: '3108819617', mesas: 8,
   h: [[18, 22], null, [18, 22], [18, 22], [18, 22], [18, 22], [18, 22]], logo: '', bg: '', domiciliosActivos: true,
+  pedidosWebActivos: true, domicilioMinimo: 0, mesaColores: /** @type {Record<string,string>} */ ({}), redes: { ...REDES_INICIALES },
 };
 
 export const PUNTOS_INICIAL = { activo: false, porMil: 1, puntosCanje: 100, descuentoCanje: 1000 };

@@ -9,7 +9,8 @@ import { ConfigContext, logoDe, useCargarConfig } from './ConfigContext.jsx';
 import { ToastHost } from './toast.jsx';
 import { Splash, splashInicial } from './splash.jsx';
 import IconoWhatsApp from './IconoWhatsApp.jsx';
-import { IconoFacebook, IconoUbicacion } from './IconosRedes.jsx';
+import { IconoFacebook, IconoInstagram, IconoResena, IconoUbicacion } from './IconosRedes.jsx';
+import { redesDe, urlSegura } from '../cliente/redes.js';
 import { estaAbierto } from '../cliente/horario.js';
 
 const EMOJIS = ['🍔', '🍟', '🌭', '🍕', '🥤', '🌮', '🫓', '🥓', '🧀', '🍅', '🌶️', '🥬'];
@@ -112,6 +113,7 @@ function Colores() {
 }
 
 function Pie({ c }) {
+  const r = redesDe(c);
   return (
     <>
       <div className="ft">
@@ -120,8 +122,10 @@ function Pie({ c }) {
           <div>
             <a className="btn y s" href={`tel:${c.tel}`}>📞 {c.tel}</a>{' '}
             <a className="btn s wa" target="_blank" rel="noopener noreferrer" href={`https://wa.me/57${c.tel}`}><IconoWhatsApp /> {c.tel}</a>{' '}
-            <a className="btn s" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/alcipi" aria-label="Facebook de Alcipizza"><IconoFacebook /> Facebook</a>{' '}
-            <a className="btn s" target="_blank" rel="noopener noreferrer" href="https://maps.app.goo.gl/RMeGi2dnmzTygJXh7" aria-label="Ver ubicación de Alcipizza en Google Maps"><IconoUbicacion /> Cl. 4, Guepsa, Güepsa, Santander</a>
+            {urlSegura(r.facebook) && <><a className="btn s" target="_blank" rel="noopener noreferrer" href={r.facebook} aria-label="Facebook de Alcipizza"><IconoFacebook /> Facebook</a>{' '}</>}
+            {urlSegura(r.instagram) && <><a className="btn s" target="_blank" rel="noopener noreferrer" href={r.instagram} aria-label="Instagram de Alcipizza"><IconoInstagram /> Instagram</a>{' '}</>}
+            {urlSegura(r.ubicacionUrl) && <><a className="btn s" target="_blank" rel="noopener noreferrer" href={r.ubicacionUrl} aria-label="Ver ubicación de Alcipizza en Google Maps"><IconoUbicacion /> {r.ubicacionTexto}</a>{' '}</>}
+            {urlSegura(r.resenaUrl) && <a className="btn s" target="_blank" rel="noopener noreferrer" href={r.resenaUrl} aria-label="Dejar reseña de Alcipizza en Google"><IconoResena /> Dejar reseña</a>}
           </div>
         </div>
         <div className="cp">© {new Date().getFullYear()} {c.n} · Software desarrollado por <b>ING. JOSÉ LUIS ARIZA</b> · Todos los derechos reservados</div>

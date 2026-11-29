@@ -10,6 +10,7 @@ import CobroModal from '../personal/CobroModal.jsx';
 import { Historial, Recibo } from '../personal/Historial.jsx';
 import { Menu, Personalizar } from '../personal/Menu.jsx';
 import { avisosListos, historial } from '../personal/pedidos.js';
+import QrPagos from '../personal/QrPagos.jsx';
 import { Confirmar, Ticket } from '../personal/Ticket.jsx';
 import { usePolling } from '../personal/usePolling.js';
 import { useToast } from '../personal/useToast.jsx';
@@ -23,7 +24,7 @@ export default function MeseraPage() {
   const { user } = useAuth();
   const { toast, aviso } = useToast();
 
-  const [tab, setTab] = useState(/** @type {'n'|'h'} */ ('n'));
+  const [tab, setTab] = useState(/** @type {'n'|'h'|'q'} */ ('n'));
   const [menu, setMenu] = useState(/** @type {any[]} */ ([]));
   const [cfg, setCfg] = useState(CONFIG_VACIA);
   const [pedidos, setPedidos] = useState(/** @type {any[]} */ ([]));
@@ -102,14 +103,17 @@ export default function MeseraPage() {
         <div className="tabs">
           <button className={'btn s ' + (tab === 'n' ? 'y' : '')} onClick={() => setTab('n')}>Nuevo pedido</button>
           <button className={'btn s ' + (tab === 'h' ? 'y' : '')} onClick={() => setTab('h')}>{'Historial' + (nListos ? ' 🔔' + nListos : '')}</button>
+          <button className={'btn s ' + (tab === 'q' ? 'y' : '')} onClick={() => setTab('q')}>QR de Pago</button>
         </div>
-        {tab === 'n'
-          ? <div className="cols">
+        {tab === 'n' && (
+          <div className="cols">
             <div><Menu platos={menu} onElegir={p => setModal({ tipo: 'pick', plato: p })} /></div>
-            <Ticket cart={cart} datos={datos} mesas={cfg.config.mesas} edit={edit} onDatos={setDatos}
+            <Ticket cart={cart} datos={datos} mesas={cfg.config.mesas} edit={edit} domicilioMinimo={cfg.config.domicilioMinimo} onDatos={setDatos}
               onQuitar={i => setCart(cart.filter((_, j) => j !== i))} onEnviar={enviar} onCancelarEdicion={limpiar} />
           </div>
-          : <Historial pedidos={pedidos} meseraId={user.id} {...acciones} />}
+        )}
+        {tab === 'h' && <Historial pedidos={pedidos} meseraId={user.id} {...acciones} />}
+        {tab === 'q' && <QrPagos pagos={cfg.pagos} />}
       </div>
 
       {modal?.tipo === 'pick' && <Personalizar plato={modal.plato} onCerrar={() => setModal(null)}

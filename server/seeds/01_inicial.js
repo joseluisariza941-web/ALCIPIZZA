@@ -61,6 +61,13 @@ async function ajustes(knex) {
   const { pay, ...general } = menu.cfg;
   // La app original guarda los horarios con domingo = 0; la API usa lunes = 0 … domingo = 6.
   general.h = [...general.h.slice(1), general.h[0]];
+  // Valores iniciales de la ola 4 (los mismos que pone la migración en bases que ya existían).
+  general.redes = {
+    facebook: 'https://www.facebook.com/alcipi', instagram: 'https://www.instagram.com/alci.pizza/',
+    ubicacionTexto: 'Calle 4, Güepsa, Santander', ubicacionUrl: 'https://maps.app.goo.gl/RMeGi2dnmzTygJXh7',
+    resenaUrl: 'https://search.google.com/local/writereview?placeid=ChIJYwNZh537QY4RdLwPcOnLwBU',
+  };
+  Object.assign(general, { pedidosWebActivos: true, domicilioMinimo: 0, mesaColores: {} });
   await knex('config').insert({ clave: 'general', valor: JSON.stringify(general) }).onConflict('clave').ignore();
   await knex('metodos_pago')
     .insert(Object.entries(pay).map(([codigo, x], orden) => ({
