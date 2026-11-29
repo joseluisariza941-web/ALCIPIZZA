@@ -26,7 +26,11 @@ final class Admin
             $f = Rango::rango(Rango::validar($req->query));
             $pagina = self::entero($req->query, 'pagina', 1, 1, 100000);
             $porPagina = self::entero($req->query, 'porPagina', 20, 1, 100);
-            $where = '1=1' . Archivo::condicion($req, false, true, 'p.');
+            // Una factura está archivada si se archivó el historial de facturas o se reiniciaron los reportes.
+            $arch = Archivo::archivados($req);
+            $where = '1=1';
+            if ($arch === 'solo') $where .= ' AND (p.archivado_en IS NOT NULL OR p.facturas_archivado_en IS NOT NULL)';
+            elseif ($arch === 'activos') $where .= ' AND p.archivado_en IS NULL AND p.facturas_archivado_en IS NULL';
             $p = [];
             if ($f['desde']) { $where .= ' AND p.creado_en >= ?'; $p[] = Fmt::sql($f['desde']); }
             if ($f['hasta']) { $where .= ' AND p.creado_en < ?'; $p[] = Fmt::sql($f['hasta']); }
@@ -45,6 +49,14 @@ final class Admin
                 'total' => $total, 'pagina' => $pagina, 'porPagina' => $porPagina, 'paginas' => (int) ceil($total / $porPagina),
                 'facturas' => $ids ? P::cargarPedidos('p.id IN (' . Db::marcas($ids) . ')', $ids) : [],
             ];
+        });
+
+        $r->post('/api/admin/archivar-facturas', function (Request $req) {
+            Auth::rol($req, 'cocina');
+            if (($req->datos()['confirmar'] ?? null) !== 'ARCHIVAR') V::fallo('Escribe ARCHIVAR para confirmar', 'confirmar');
+            $n = Db::ejecutar('UPDATE pedidos SET facturas_archivado_en = NOW() WHERE facturas_archivado_en IS NULL');
+            Bitacora::registrar($req, 'Archivó el historial de facturas');
+            return ['ok' => true, 'facturas' => $n];
         });
 
         $r->post('/api/admin/reiniciar-reportes', function (Request $req) {

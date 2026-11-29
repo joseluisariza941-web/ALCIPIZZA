@@ -36,7 +36,7 @@ function Metodo({ m, onCambio, onQr, onEliminar }) {
 }
 
 /** Aviso para reiniciar reportes: archiva el periodo actual sin borrar nada. */
-function ReiniciarReportes({ onCerrar, onListo }) {
+export function ReiniciarReportes({ onCerrar, onListo }) {
   const [txt, setTxt] = useState('');
   const [res, setRes] = useState(/** @type {any} */ (null));
   async function enviar() {

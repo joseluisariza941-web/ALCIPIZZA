@@ -4,6 +4,7 @@ import { fd, money, rangoSemana } from './util.js';
 import { ARCHIVADOS, diasDelRango, estrellas, filtrarVentas, kpis, qsReporte } from './reporte.js';
 import { HistorialCompras } from './Inventario.jsx';
 import Facturas from './Facturas.jsx';
+import { ReiniciarReportes } from './Ajustes.jsx';
 
 const VACIO = { total: 0, pedidos: 0, compras: 0, porPlato: [], porMetodo: [], porDia: [] };
 
@@ -54,6 +55,7 @@ export default function Reporte() {
   const [r, setR] = useState(semana);
   const [arch, setArch] = useState('');
   const [vista, setVista] = useState('resumen');
+  const [reiniciando, setReiniciando] = useState(false);
   const qs = qsReporte(r, arch);
   const rep = useCarga(`/api/reportes/ventas?${qs}`, /** @type {any} */ (VACIO));
   const ped = useCarga(`/api/pedidos?${qs}`, /** @type {any[]} */ ([]));
@@ -77,6 +79,7 @@ export default function Reporte() {
       <div className="row" style={{ marginBottom: '.6rem' }}>
         <button className={`btn s ${vista === 'resumen' ? 'y' : ''}`} onClick={() => setVista('resumen')}>Resumen</button>
         <button className={`btn s ${vista === 'facturas' ? 'y' : ''}`} onClick={() => setVista('facturas')}>Facturas</button>
+        {vista === 'resumen' && <button className="btn s" style={{ background: '#c4161c', color: '#fff', marginLeft: 'auto' }} onClick={() => setReiniciando(true)}>Reiniciar reportes</button>}
       </div>
       <div className="fg" style={{ margin: '.6rem 0' }}>
         {vista === 'resumen' && <>
@@ -89,6 +92,7 @@ export default function Reporte() {
           </select>
         </label>
       </div>
+      {reiniciando && <ReiniciarReportes onCerrar={() => setReiniciando(false)} onListo={() => { rep.recargar(); ped.recargar(); com.recargar(); }} />}
       {vista === 'facturas' && <Facturas archivados={arch} />}
       {vista === 'resumen' && <>
       <div className="stars">
