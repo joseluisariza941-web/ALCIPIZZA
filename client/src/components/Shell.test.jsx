@@ -68,8 +68,31 @@ describe('Shell (encabezado, colores, candado, pie)', () => {
     expect(mapa).toHaveAttribute('href', 'https://maps.app.goo.gl/RMeGi2dnmzTygJXh7');
     expect(mapa).toHaveAttribute('target', '_blank');
     expect(mapa).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(mapa).toHaveTextContent('Cl. 4, Guepsa, Güepsa, Santander');
+    expect(mapa).toHaveTextContent('Calle 4, Güepsa, Santander');
     expect(mapa.querySelector('svg')).toBeTruthy();
+  });
+
+  it('el pie enlaza Instagram y "Dejar reseña" con los valores por defecto', async () => {
+    conConfig();
+    renderWith(<Shell />);
+    const ig = await screen.findByRole('link', { name: 'Instagram de Alcipizza' });
+    expect(ig).toHaveAttribute('href', 'https://www.instagram.com/alci.pizza/');
+    expect(ig).toHaveAttribute('target', '_blank');
+    expect(ig).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(ig.querySelector('svg')).toBeTruthy();
+    const resena = screen.getByRole('link', { name: 'Dejar reseña de Alcipizza en Google' });
+    expect(resena).toHaveAttribute('href', 'https://search.google.com/local/writereview?placeid=ChIJYwNZh537QY4RdLwPcOnLwBU');
+    expect(resena).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(resena).toHaveTextContent('Dejar reseña');
+  });
+
+  it('usa las redes editadas en ajustes y oculta los enlaces vacíos o no https', async () => {
+    conConfig({ redes: { facebook: 'https://fb.com/otro', instagram: '', ubicacionTexto: 'Otra calle', ubicacionUrl: 'javascript:alert(1)', resenaUrl: 'https://g.page/r' } });
+    renderWith(<Shell />);
+    expect(await screen.findByRole('link', { name: 'Facebook de Alcipizza' })).toHaveAttribute('href', 'https://fb.com/otro');
+    expect(screen.queryByRole('link', { name: 'Instagram de Alcipizza' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ver ubicación de Alcipizza en Google Maps' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Dejar reseña de Alcipizza en Google' })).toHaveAttribute('href', 'https://g.page/r');
   });
 
   it('en una pantalla del personal muestra el nombre y "Salir" cierra sesión', async () => {

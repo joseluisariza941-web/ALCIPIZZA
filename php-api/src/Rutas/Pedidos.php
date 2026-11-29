@@ -47,10 +47,20 @@ final class Pedidos
         if (($b['canjearPuntos'] ?? 0) > 0) throw new HttpError(403, 'Los puntos se canjean en caja, al pagar', 'PUNTOS_SOLO_CAJA');
     }
 
+    /** Domicilio mínimo (solo pedidos web): el subtotal de los platos, antes de descuentos, debe alcanzarlo. 0 = sin mínimo. */
+    private static function exigirMinimoDomicilio(array $cfg, array $destino, int|float $subtotal): void
+    {
+        $min = (int) ($cfg['domicilioMinimo'] ?? 0);
+        if ($min > 0 && ($destino['destino'] ?? '') === 'Domicilio' && $subtotal < $min) {
+            throw new HttpError(409, 'Los domicilios son a partir de ' . P::pesos($min) . '. Agrega más platos o recoge en el local.', 'DOMICILIO_MINIMO');
+        }
+    }
+
     /** Reemplaza los datos de un pedido "nuevo" (cliente o personal): reliquida, repone inventario y ajusta puntos. */
     private static function reeditar(Request $req, int $id, array $b, array $destino, bool $cliente, ?array $user): void
     {
         ['items' => $items, 'total' => $subtotal] = P::cotizar($b['items']);
+        if ($cliente) self::exigirMinimoDomicilio(Config::leer(), $destino, $subtotal);
         Db::tx(function () use ($req, $id, $b, $destino, $cliente, $user, $items, $subtotal) {
             $a = Db::uno('SELECT * FROM pedidos WHERE id = ? FOR UPDATE', [$id]);
             if (!$a || $a['estado'] !== 'nuevo') throw new HttpError(409, 'El pedido ya está en preparación y no se puede editar', 'NO_EDITABLE');
@@ -102,8 +112,12 @@ final class Pedidos
             if (!$staff && $b['destino'] === 'Domicilio' && ($cfg['domiciliosActivos'] ?? true) === false) {
                 throw new HttpError(409, 'Por ahora no tenemos servicio a domicilio. Puedes recoger en el local o pedir en una mesa.', 'DOMICILIOS_APAGADOS');
             }
+            if (!$staff && ($cfg['pedidosWebActivos'] ?? true) === false) {
+                throw new HttpError(409, 'Por ahora no recibimos pedidos por la web. Puedes pedir en el local o llamarnos.', 'PEDIDOS_WEB_APAGADOS');
+            }
             $destino = P::datosDestino($b, $staff, self::mesas($cfg), $metodos);
             ['items' => $items, 'total' => $subtotal] = P::cotizar($b['items']);
+            if (!$staff) self::exigirMinimoDomicilio($cfg, $destino, $subtotal);
             $celular = $b['celular'] ?? null;
             $l = P::liquidar($items, $subtotal, $b['canjearPuntos'] ?? 0, $celular);
             $total = $l['total'];

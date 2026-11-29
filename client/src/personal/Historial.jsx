@@ -4,6 +4,7 @@ import { fechaHora, pesos } from './formato.js';
 import EtiquetasPedido from './EtiquetasPedido.jsx';
 import { historial } from './pedidos.js';
 import { waLink } from './whatsapp.js';
+import { DestinoMesa } from '../components/IconoMesa.jsx';
 
 /**
  * @typedef {{ onCobrar:(o:any)=>void, onEditar:(o:any)=>void, onEntregado:(o:any)=>void, onTirilla:(o:any)=>void }} Acciones
@@ -16,7 +17,7 @@ export function PedidoCard({ o, onCobrar, onEditar, onEntregado, onTirilla }) {
   return (
     <div className="card">
       <div className="r"><h3>#{o.id}</h3><span className="bd">{web ? '🌐 Compra web' : o.estado}</span></div>
-      <p><b>{o.destino}</b>{o.cliente ? ' · ' + o.cliente : ''} · {pesos(o.total)}</p>
+      <p><b><DestinoMesa destino={o.destino} mesa={o.mesa} /></b>{o.cliente ? ' · ' + o.cliente : ''} · {pesos(o.total)}</p>
       <p className="sm">{o.items.map(c => c.nombre + ' (' + c.variante + ')').join(', ')}</p>
       <p className="sm">{o.telefono ? '📞 ' + o.telefono + ' · ' : ''}{web ? 'Estado: ' + o.estado + (mp ? ' · pagará: ' + mp : '') : ''}</p>
       <EtiquetasPedido o={o} />
@@ -41,7 +42,7 @@ export function Historial({ pedidos, meseraId, ...acc }) {
     <>
       {listos.map(o => (
         <div className="card" key={o.id} style={{ background: 'var(--a2)', color: '#1c120a', marginBottom: '1rem' }}>
-          <h3>✅ #{o.id} listo para {o.destino}{o.origen === 'web' ? ' · COMPRA WEB' : ''}</h3>
+          <h3>✅ #{o.id} listo para <DestinoMesa destino={o.destino} mesa={o.mesa} />{o.origen === 'web' ? ' · COMPRA WEB' : ''}</h3>
         </div>
       ))}
       <h2 style={{ margin: '1rem 0' }}>Compras web</h2>
@@ -72,7 +73,7 @@ export function Recibo({ o, config, pagos, onCerrar }) {
           <small>Güepsa, Santander · {config.tel}</small>
         </div>
         <p className="r"><b>PEDIDO #{o.id}</b><small>{fechaHora(o.creadoEn)}</small></p>
-        <p>{o.destino}{o.cliente ? ' · ' + o.cliente : ''}{o.telefono ? <><br />📞 {o.telefono}</> : null}</p>
+        <p><DestinoMesa destino={o.destino} mesa={o.mesa} />{o.cliente ? ' · ' + o.cliente : ''}{o.telefono ? <><br />📞 {o.telefono}</> : null}</p>
         <hr />
         {o.items.map((c, i) => (
           <p className="r" key={c.id ?? i}>

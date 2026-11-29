@@ -12,6 +12,8 @@ import IconoWhatsApp from '../components/IconoWhatsApp.jsx';
 import { toast } from '../components/toast.jsx';
 import { logoDe, usePublicConfig } from '../components/ConfigContext.jsx';
 import { pesos } from '../cliente/formato.js';
+import { faltaMinimo, textoMinimo } from '../cliente/domicilio.js';
+import { IconoMesa } from '../components/IconoMesa.jsx';
 import { estaAbierto, filasHorario } from '../cliente/horario.js';
 import { DESTINOS, cuerpoCotizar, cuerpoPedido, formDePedido, itemsDePedido, pideMesa, totalCarrito, validarPedido } from '../cliente/carrito.js';
 import { borrarEdicion, guardarTirilla, leerEdicion, leerTirilla, urlTirilla } from '../cliente/tirillaLocal.js';
@@ -94,6 +96,7 @@ function Cliente() {
   const [enviando, setEnviando] = useState(false);
   const [cotizacion, setCotizacion] = useState(null);
   const domiciliosActivos = c.domiciliosActivos !== false;
+  const pedidosActivos = c.pedidosWebActivos !== false;
   const destinos = domiciliosActivos ? DESTINOS : DESTINOS.filter(d => d !== 'Domicilio');
   // Método de pago vigente: el elegido si sigue activo, si no el primero (como ticket() original).
   const f = {
@@ -133,8 +136,12 @@ function Cliente() {
   }
 
   const enviar = () => {
+    if (!pedidosActivos) return toast('Por ahora no recibimos pedidos por la web', 'aviso');
     const err = validarPedido(items, f);
     if (err) return toast(err, 'aviso');
+    if (f.destino === 'Domicilio' && faltaMinimo(cotizacion ? cotizacion.subtotal : totalCarrito(items), c.domicilioMinimo)) {
+      return toast(textoMinimo(c.domicilioMinimo), 'aviso');
+    }
     setConfirmar(true);
   };
 
@@ -170,7 +177,7 @@ function Cliente() {
         setTimeout(() => navigate(urlTirilla(t.id, t.token)), 600);
         return;
       }
-      if (e.data?.code === 'DOMICILIOS_APAGADOS') recargar?.();
+      if (['DOMICILIOS_APAGADOS', 'PEDIDOS_WEB_APAGADOS', 'DOMICILIO_MINIMO'].includes(e.data?.code)) recargar?.();
       setEnviando(false);
     }
   };
@@ -188,7 +195,8 @@ function Cliente() {
         <div><MenuPlatos platos={platos} onElegir={setElegido} /></div>
         <PreTicket items={items} onQuitar={i => setItems(l => l.filter((_, j) => j !== i))} form={f} onForm={setForm}
           pagos={pagos} mesas={c.mesas} onEnviar={enviar} enviando={enviando}
-          domiciliosActivos={domiciliosActivos} puntos={puntos} cotizacion={cotizacion} />
+          domiciliosActivos={domiciliosActivos} pedidosActivos={pedidosActivos} domicilioMinimo={c.domicilioMinimo}
+          puntos={puntos} cotizacion={cotizacion} />
       </div>
       {elegido && <PersonalizarPlato plato={elegido} onCerrar={() => setElegido(null)}
         onAgregar={it => { setItems(l => [...l, it]); setElegido(null); }} />}
@@ -210,7 +218,7 @@ function Cliente() {
               {cotizacion.descuentoPromo > 0 && <p className="r"><span>Descuento promoción</span><span>-{pesos(cotizacion.descuentoPromo)}</span></p>}
             </>}
             <p className="r" style={{ fontSize: '1.3rem' }}><b>Total</b><b>{pesos(cotizacion ? cotizacion.total : totalCarrito(items))}</b></p>
-            <p className="sm" style={{ margin: '.5rem 0' }}>{resumen}</p>
+            <p className="sm" style={{ margin: '.5rem 0' }}>{pideMesa(f.destino) && f.mesa ? <IconoMesa n={f.mesa} /> : null}{resumen}</p>
             <div className="row">
               <button className="btn" onClick={confirmarEnvio}>✅ Confirmar y enviar</button>
               <button className="btn y" onClick={() => setConfirmar(false)}>Volver a revisar</button>

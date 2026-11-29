@@ -21,7 +21,7 @@ export function maxCanjes(saldo, total, p) {
 }
 
 /**
- * @param {{ o:any, pagos:{codigo:string, nombre:string}[], puntos?:{activo:boolean, puntosCanje:number, descuentoCanje:number},
+ * @param {{ o:any, pagos:{codigo:string, nombre:string, numero?:string, qrUrl?:string|null}[], puntos?:{activo:boolean, puntosCanje:number, descuentoCanje:number},
  *   onCobrado?:(pedido:any)=>void, onCerrar:()=>void }} p
  */
 export default function CobroModal({ o, pagos, puntos, onCobrado, onCerrar }) {
@@ -33,6 +33,7 @@ export default function CobroModal({ o, pagos, puntos, onCobrado, onCerrar }) {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [hecho, setHecho] = useState(/** @type {any} */ (null));
+  const [conQr, setConQr] = useState(/** @type {any} */ (null));
 
   const tieneCelular = celular.trim() !== '';
   const max = saldo === null ? 0 : maxCanjes(saldo, o.total, puntos);
@@ -68,6 +69,27 @@ export default function CobroModal({ o, pagos, puntos, onCobrado, onCerrar }) {
     } catch (e) {
       setError(ERRORES[e.data?.code] || e.message || 'No se pudo confirmar el pago');
     } finally { setEnviando(false); }
+  }
+
+  // Método con QR: primero se muestra grande para que el cliente pague y luego se confirma.
+  const elegir = x => (x.qrUrl ? setConQr(x) : pagar(x.codigo));
+
+  if (conQr && !hecho) {
+    return (
+      <Modal etiqueta={'QR de pago ' + conQr.nombre}>
+        <div className="card" style={{ maxWidth: 420, width: '92%', maxHeight: '92vh', overflow: 'auto', textAlign: 'center' }}>
+          <h2>{conQr.nombre}</h2>
+          {conQr.numero && <p style={{ fontSize: '1.2rem' }}><b>{conQr.numero}</b></p>}
+          <img src={conQr.qrUrl} alt={`QR de pago ${conQr.nombre}`} style={{ width: '100%', maxWidth: 320, display: 'block', margin: '.6rem auto' }} />
+          <p><b>Total a cobrar: {pesos(o.total - descuento)}</b></p>
+          {error && <p role="alert" className="sm" style={{ color: 'var(--rd, #c0392b)', margin: '.4rem 0' }}>{error}</p>}
+          <div className="row" style={{ marginTop: '.8rem', justifyContent: 'center' }}>
+            <button className="btn" disabled={enviando} onClick={() => pagar(conQr.codigo)}>Confirmar pago recibido</button>
+            <button className="btn y" disabled={enviando} onClick={() => { setConQr(null); setError(''); }}>Volver</button>
+          </div>
+        </div>
+      </Modal>
+    );
   }
 
   if (hecho) {
@@ -117,7 +139,7 @@ export default function CobroModal({ o, pagos, puntos, onCobrado, onCerrar }) {
         )}
         {error && <p role="alert" className="sm" style={{ color: 'var(--rd, #c0392b)', margin: '.4rem 0' }}>{error}</p>}
         <div className="row">
-          {pagos.map(x => <button key={x.codigo} className="btn y" disabled={enviando} onClick={() => pagar(x.codigo)}>{x.nombre}</button>)}
+          {pagos.map(x => <button key={x.codigo} className="btn y" disabled={enviando} onClick={() => elegir(x)}>{x.nombre}</button>)}
         </div>
         <button className="btn s" style={{ marginTop: '1rem' }} onClick={onCerrar}>Cancelar</button>
       </div>

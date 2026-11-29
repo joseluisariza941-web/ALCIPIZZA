@@ -6,6 +6,7 @@ import { exito, toastError } from './toast.js';
 import CobroModal from '../personal/CobroModal.jsx';
 import EtiquetasPedido from '../personal/EtiquetasPedido.jsx';
 import WaIcon from './WaIcon.jsx';
+import { DestinoMesa } from '../components/IconoMesa.jsx';
 
 /** Estado de pago (pgb original). */
 const Pago = ({ o }) => (o.pagoEstado === 'pagado'
@@ -32,7 +33,7 @@ function Ticket({ o, onEstado, onWa, onCobrar }) {
     <div className="tk">
       <div className="r"><h3>#{o.id}</h3><span className="bd">{o.origen === 'web' ? '🌐 Web' : '🧑‍🍳 ' + (o.mesera?.nombre || '')}</span></div>
       <p>
-        <b>{o.destino}</b>{o.cliente ? ' · ' + o.cliente : ''}
+        <b><DestinoMesa destino={o.destino} mesa={o.mesa} /></b>{o.cliente ? ' · ' + o.cliente : ''}
         {o.direccion && <><br />{o.direccion}</>}
         {o.telefono && <><br />📞 {o.telefono}</>}
       </p>

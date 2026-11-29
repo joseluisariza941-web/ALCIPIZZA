@@ -3,6 +3,7 @@
 import Modal from './Modal.jsx';
 import DetalleItem from './DetalleItem.jsx';
 import IconoWhatsApp from './IconoWhatsApp.jsx';
+import { DestinoMesa } from './IconoMesa.jsx';
 import { logoDe, usePublicConfig } from './ConfigContext.jsx';
 import { fechaCorta, pesos, precioItem } from '../cliente/formato.js';
 import { waLink } from '../cliente/whatsapp.js';
@@ -23,7 +24,7 @@ export default function Recibo({ pedido: o, onCerrar, conWhatsApp = false, onCan
       <div className="rc">
         <div className="rh"><img className="lg2" style={{ height: 72 }} src={logoDe(c)} alt="" /><h3>{c.n}</h3><small>Güepsa, Santander · {c.tel}</small></div>
         <p className="r"><b>PEDIDO #{o.id}</b><small>{fechaCorta(o.creadoEn)}</small></p>
-        <p>{o.destino}{o.mesa ? ' · Mesa ' + o.mesa : ''}{o.cliente ? ' · ' + o.cliente : ''}{o.telefono && <><br />📞 {o.telefono}</>}</p>
+        <p><DestinoMesa destino={o.destino} mesa={o.mesa} />{o.mesa ? ' · Mesa ' + o.mesa : ''}{o.cliente ? ' · ' + o.cliente : ''}{o.telefono && <><br />📞 {o.telefono}</>}</p>
         <hr />
         {o.items.map((it, i) => (
           <p className="r" key={it.id ?? i}>
