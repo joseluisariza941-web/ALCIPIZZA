@@ -13,6 +13,10 @@ Generado con `node php-api/scripts/build-deploy.mjs` (desde la raíz del repo). 
 ## 1. PHP
 hPanel → Avanzado → Configuración PHP: **PHP 8.2** (o superior) con `pdo_mysql`, `mbstring`, `json` y `openssl` activos (vienen activos por defecto).
 
+Fotos, GIF y videos cortos de los platos (hasta 8 MB, enviados como data URL en base64, ≈ 11 MB de texto): sube `post_max_size` y `upload_max_filesize` a **16M** o más en la misma pantalla de Configuración PHP (el valor por defecto de 8M rechaza los archivos grandes). Si hay un proxy o límite del servidor web (`client_max_body_size`, `LimitRequestBody`), debe permitir al menos 12 MB. La API rechaza con `413` lo que pase de 12 MB.
+
+Medidas de inventario propias: la tabla nueva `unidades_medida` la crea la migración `20261129020000_unidades_medida.js` (solo agrega; no toca datos). Aplícala en producción junto con el resto de migraciones nuevas.
+
 ## 2. Base de datos
 1. hPanel → Bases de datos → **Bases de datos MySQL** → crear base y usuario (quedan como `u123456789_alcipizza`). Anota la clave.
 2. Importar **en este orden** en esa base vacía:

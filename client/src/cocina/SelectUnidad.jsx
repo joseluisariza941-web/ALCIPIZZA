@@ -1,13 +1,28 @@
-import { UNIDADES, etiquetaUnidad } from './unidades.js';
+import { useEffect, useState } from 'react';
+import MedidaModal from './MedidaModal.jsx';
+import { cargarUnidades, etiquetaUnidad, useUnidades } from './unidades.js';
 
-/** Selector de unidad con la lista común (und, g, kg, lb, Litros y ml). */
+const NUEVA = '__nueva__';
+
+/**
+ * Selector de unidad: las básicas (und, g, kg, lb, Litros y ml), las medidas personalizadas del negocio
+ * y la opción "Agregar medida…" para crear otra.
+ */
 export default function SelectUnidad({ value, onChange, style, label = 'Unidad' }) {
-  const conocida = UNIDADES.some(u => u.valor === value);
+  const lista = useUnidades();
+  const [creando, setCreando] = useState(false);
+  useEffect(() => { cargarUnidades(); }, []);
+  const conocida = lista.some(u => u.valor === value);
   return (
-    <select aria-label={label} style={style} value={value ?? ''} onChange={onChange}>
-      {/* Si el valor guardado no está en la lista, se muestra tal cual: nunca fingir otra unidad. */}
-      {!conocida && <option value={value ?? ''}>{value ? etiquetaUnidad(value) : '—'}</option>}
-      {UNIDADES.map(u => <option key={u.valor} value={u.valor}>{u.etiqueta}</option>)}
-    </select>
+    <>
+      <select aria-label={label} style={style} value={value ?? ''}
+        onChange={e => (e.target.value === NUEVA ? setCreando(true) : onChange(e))}>
+        {/* Si el valor guardado no está en la lista (p. ej. una medida archivada), se muestra tal cual: nunca fingir otra unidad. */}
+        {!conocida && <option value={value ?? ''}>{value ? etiquetaUnidad(value) : '—'}</option>}
+        {lista.map(u => <option key={u.valor} value={u.valor} title={u.titulo}>{u.etiqueta}</option>)}
+        <option value={NUEVA}>Agregar medida…</option>
+      </select>
+      {creando && <MedidaModal onCerrar={() => setCreando(false)} onCreada={u => { setCreando(false); onChange({ target: { value: u.codigo } }); }} />}
+    </>
   );
 }

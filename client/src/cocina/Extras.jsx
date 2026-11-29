@@ -6,7 +6,7 @@ import { idsExtras, platoABody, validarExtra } from './platos.js';
 import { aviso, exito, toastError } from './toast.js';
 
 const nombreInsumo = (x, insumos) => insumos.find(i => i.id === x.insumoId)?.nombre ?? x.insumo?.nombre ?? '';
-const aForm = (x, insumos) => ({ nombre: x.nombre, insumo: nombreInsumo(x, insumos), cantidad: String(x.cantidad), unidad: x.unidad,
+const aForm = (x, insumos) => ({ nombre: x.nombre, insumo: nombreInsumo(x, insumos), cantidad: String(x.cantidad), unidad: x.unidad || insumos.find(i => i.id === x.insumoId)?.unidad || 'und',
   precio: String(x.precio), grupo: x.grupo || '' });
 
 /** Una fila editable de extra (xe original): guarda al salir del campo. */

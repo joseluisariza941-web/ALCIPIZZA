@@ -5,6 +5,7 @@ import { fd, fmtStock, money, nivel, stockBajo } from './util.js';
 import { filtrarCompras, nombreSurtidor, surtidorCompra, totalInvertido, ultimaCompra, validarCompra } from './inventario.js';
 import { aviso, exito, toastError } from './toast.js';
 import SelectUnidad from './SelectUnidad.jsx';
+import MedidasPropias from './MedidasPropias.jsx';
 import FiltroEliminados, { textoOcultar } from './FiltroEliminados.jsx';
 
 const VACIO = { nombre: '', tipo: 'insumo', cantidad: '', unidad: 'und', costo: '', surtidor: 'tienda' };
@@ -155,6 +156,7 @@ Se resta del stock. Queda en "Ver anuladas" y se puede restaurar.`)) return;
       <FiltroEliminados ruta="/api/insumos" nombre={x => `${x.nombre} (${x.tipo === 'salsa' ? 'salsa' : 'insumo'})`} version={ins.data} onRestaurado={recargarTodo} />
       <div className="card scr" style={{ marginBottom: '1rem' }}><h3>Insumos</h3><TablaInsumos lista={ins.data.filter(x => x.tipo !== 'salsa')} {...props} /></div>
       <div className="card scr" style={{ marginBottom: '1rem' }}><h3>Salsas</h3><TablaInsumos lista={ins.data.filter(x => x.tipo === 'salsa')} {...props} /></div>
+      <MedidasPropias />
       <div className="card scr">
         <h3>Historial de compras</h3>
         <div className="row" style={{ margin: '.4rem 0' }}>

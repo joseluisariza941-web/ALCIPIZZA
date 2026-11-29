@@ -1,4 +1,5 @@
 // Menú por categorías (menu() original). Reutilizable por la mesera: <MenuPlatos platos={...} onElegir={p => ...} />
+import Medio from './Medio.jsx';
 import { useState } from 'react';
 import { pesos } from '../cliente/formato.js';
 import { esBebida } from '../cliente/carrito.js';
@@ -20,7 +21,7 @@ export default function MenuPlatos({ platos, onElegir }) {
           const b = esBebida(p.categoria);
           return (
             <div className="card" key={p.id}>
-              {p.imagenUrl ? <img className="pim" src={p.imagenUrl} alt={p.nombre} /> : <div className="em">{p.emoji}</div>}
+              {p.imagenUrl ? <Medio className="pim" src={p.imagenUrl} alt={p.nombre} /> : <div className="em">{p.emoji}</div>}
               <h3>{p.nombre}</h3>
               {p.promocion && <span className="bd on">{p.promocion.nombre}</span>}
               <div className="pills">{p.variantes.map(v => (

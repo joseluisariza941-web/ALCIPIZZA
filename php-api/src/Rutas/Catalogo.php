@@ -11,12 +11,31 @@ final class Catalogo
 {
     private static function unidad(): \Closure
     {
-        return Z::opcional(Z::nulable(Z::enumeracion(Unidades::LISTA, 'Unidad no válida (' . implode(', ', Unidades::LISTA) . ')')));
+        return Z::opcional(Z::nulable(Unidades::esquema()));
     }
 
     private static function dinero(): \Closure
     {
         return Z::numero('Precio no válido', entero: 'El precio debe ser un número entero', min: [0, 'El precio no puede ser negativo']);
+    }
+
+    /** Máximo de caracteres de la data URL: 8 MB en base64 más el encabezado. */
+    public const MEDIO_MAX = 11_200_000;
+
+    /** Imagen (PNG, JPG, WEBP, GIF) o video (MP4, WebM) del plato. */
+    private static function medio(): \Closure
+    {
+        $texto = Z::texto(trim: true, max: [self::MEDIO_MAX, 'El archivo es demasiado grande (máximo 8 MB)']);
+        return function (mixed $v, array $path, array &$is) use ($texto) {
+            $v = $texto($v, $path, $is);
+            if (is_string($v) && str_starts_with($v, 'data:') && !preg_match('#^data:(image/(png|jpeg|webp|gif)|video/(mp4|webm));base64,#', $v)) {
+                Z::issue($is, 'Formato no válido (usa PNG, JPG, WEBP, GIF, MP4 o WebM)', $path);
+            } elseif (is_string($v) && $v !== '' && !str_starts_with($v, 'data:') && preg_match('#^\s*[a-z][a-z0-9+.-]*:#i', $v) && !preg_match('#^https?://#i', $v)) {
+                // Nada de javascript: u otros esquemas: solo data URL o dirección http(s).
+                Z::issue($is, 'Dirección no válida (usa https o sube un archivo)', $path);
+            }
+            return $v;
+        };
     }
 
     private static function platoSchema(): \Closure
@@ -25,8 +44,8 @@ final class Catalogo
         return Z::objeto([
             'nombre' => Z::texto(trim: true, min: [1, 'Escribe el nombre del plato'], max: [120, null]),
             'emoji' => Z::opcional(Z::nulable(Z::texto(trim: true, max: [16, null]))),
-            // Foto del plato: data URL comprimida, GIF animado o una dirección https.
-            'imagenUrl' => Z::opcional(Z::nulable(Z::texto(trim: true, max: [3_000_000, null]))),
+            // Foto, GIF o video corto del plato: data URL (máximo 8 MB) o una dirección https.
+            'imagenUrl' => Z::opcional(Z::nulable(self::medio())),
             'categoria' => Z::texto(trim: true, min: [1, 'Escribe la categoría'], max: [60, null]),
             'activo' => Z::porDefecto(Z::booleano(), true),
             'orden' => Z::opcional(Z::numero(entero: true, min: [0, null])),

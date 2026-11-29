@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import Medio from '../components/Medio.jsx';
 import { api } from '../api.js';
 import { isBebida, money } from './util.js';
 import SelectUnidad from './SelectUnidad.jsx';
 import { platoAForm, validarPlato } from './platos.js';
-import { leerImagen } from './imagen.js';
+import { leerMedio } from './imagen.js';
 import { aviso, exito, toastError } from './toast.js';
 
 /**
@@ -23,7 +24,7 @@ export default function PlatoModal({ plato, platos, extras, insumos, onCerrar, o
   async function foto(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    try { set('imagenUrl', await leerImagen(file, 900, 'image/jpeg', 0.8)); } catch (err) { toastError(err); }
+    try { set('imagenUrl', await leerMedio(file)); } catch (err) { toastError(err); }
   }
 
   async function guardar() {
@@ -98,11 +99,11 @@ export default function PlatoModal({ plato, platos, extras, insumos, onCerrar, o
           )) : <span className="sm">Aún no hay extras (créalos en Comidas → Extras)</span>}
         </div>
 
-        <label>Foto del plato o bebida <small>(se ve en el menú)</small></label>
+        <label>Foto del plato o bebida <small>(se ve en el menú; también GIF o video mp4/webm de hasta 8 MB)</small></label>
         <div className="r" style={{ justifyContent: 'flex-start', gap: '1rem' }}>
-          <div id="pvw">{f.imagenUrl ? <img className="pim2" src={f.imagenUrl} alt="" /> : <span className="sm">Sin foto</span>}</div>
+          <div id="pvw">{f.imagenUrl ? <Medio className="pim2" src={f.imagenUrl} alt="" /> : <span className="sm">Sin foto</span>}</div>
           <div>
-            <input type="file" accept="image/*" aria-label="Foto del plato o bebida" onChange={foto} />
+            <input type="file" accept="image/*,video/mp4,video/webm" aria-label="Foto del plato o bebida" onChange={foto} />
             <button className="btn s y" style={{ marginTop: '.4rem' }} onClick={() => set('imagenUrl', '')}>Quitar foto</button>
           </div>
         </div>

@@ -58,7 +58,7 @@ services:
       context: ./docker
       dockerfile: php.Dockerfile
     working_dir: /app/php-api
-    command: php -S 0.0.0.0:8080 -t public public/dev-router.php
+    command: php -d post_max_size=16M -d upload_max_filesize=16M -S 0.0.0.0:8080 -t public public/dev-router.php
     environment:
       DB_HOST: mysql
       DB_PORT: "3306"

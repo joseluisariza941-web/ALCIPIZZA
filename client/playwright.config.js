@@ -36,7 +36,7 @@ export default defineConfig({
     { name: 'celular', use: { ...devices['Pixel 7'] }, testMatch: /movil\.spec/ },
   ],
   webServer: {
-    command: `npm run build && php -S 127.0.0.1:${PORT} -t ../php-api/public ../php-api/public/dev-router.php`,
+    command: `npm run build && php -d post_max_size=16M -S 127.0.0.1:${PORT} -t ../php-api/public ../php-api/public/dev-router.php`,
     url: `http://127.0.0.1:${PORT}/`, // no /api/health: la base se reconstruye después, en globalSetup
     reuseExistingServer: false,
     timeout: 120_000,

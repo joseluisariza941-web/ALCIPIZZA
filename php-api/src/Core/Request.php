@@ -38,11 +38,11 @@ final class Request
 
         $body = null;
         if (!in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
-            if ((int) ($headers['content-length'] ?? 0) > 5 * 1024 * 1024) {
-                throw new HttpError(413, 'La solicitud es demasiado grande');
+            if ((int) ($headers['content-length'] ?? 0) > 12 * 1024 * 1024) {
+                throw new HttpError(413, 'La solicitud es demasiado grande (máximo 12 MB; fotos, GIF y videos hasta 8 MB)');
             }
             $crudo = file_get_contents('php://input') ?: '';
-            if (strlen($crudo) > 5 * 1024 * 1024) throw new HttpError(413, 'La solicitud es demasiado grande');
+            if (strlen($crudo) > 12 * 1024 * 1024) throw new HttpError(413, 'La solicitud es demasiado grande (máximo 12 MB; fotos, GIF y videos hasta 8 MB)');
             if (trim($crudo) !== '' && str_contains($headers['content-type'] ?? '', 'json')) {
                 try {
                     $body = json_decode($crudo, true, 64, JSON_THROW_ON_ERROR);

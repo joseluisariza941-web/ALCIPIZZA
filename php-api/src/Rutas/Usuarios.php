@@ -180,11 +180,9 @@ final class Usuarios
         });
     }
 
-    /** Como !isNaN(Date.parse('AAAA-MM-DD')) en V8: mes 01..12 y día 01..31 (no revisa el largo del mes). */
+    /** Fecha real del calendario (rechaza 2031-02-30: MySQL la rechazaría con un error 500). */
     public static function fechaValida(string $s): bool
     {
-        $m = (int) substr($s, 5, 2);
-        $d = (int) substr($s, 8, 2);
-        return $m >= 1 && $m <= 12 && $d >= 1 && $d <= 31;
+        return checkdate((int) substr($s, 5, 2), (int) substr($s, 8, 2), (int) substr($s, 0, 4));
     }
 }

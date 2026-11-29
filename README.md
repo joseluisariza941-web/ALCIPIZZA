@@ -20,7 +20,7 @@ Aplicación web para el local **Alcipizza** (Güepsa, Santander, Colombia): men�
 ```sh
 docker compose up -d                                   # base MySQL en Docker
 cd server && npm install && npm run migrate && npm run seed
-php -S 127.0.0.1:8080 -t php-api/public php-api/public/dev-router.php   # API (usa php-api/.env)
+php -d post_max_size=16M -S 127.0.0.1:8080 -t php-api/public php-api/public/dev-router.php   # API (usa php-api/.env)
 cd client && npm install && npm run dev                                  # http://localhost:5173
 ```
 
