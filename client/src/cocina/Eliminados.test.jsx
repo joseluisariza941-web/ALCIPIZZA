@@ -110,7 +110,7 @@ describe('Inventario: insumo en uso, compras y unidades', () => {
     renderWith(<Inventario />);
     await screen.findByText('Queso', { selector: 'b' });
     const sel = screen.getByLabelText('Unidad');
-    expect([...sel.options].map(o => o.textContent)).toEqual(['und', 'g', 'kg', 'lb', 'Litros', 'ml']);
+    expect([...sel.options].map(o => o.textContent)).toEqual(['und', 'g', 'kg', 'lb', 'Litros', 'ml', 'Agregar medida…']);
     await userEvent.type(screen.getByPlaceholderText('Producto (nuevo o existente)'), 'Leche');
     await userEvent.type(screen.getByPlaceholderText('Cantidad'), '2');
     await userEvent.selectOptions(sel, 'Litros');

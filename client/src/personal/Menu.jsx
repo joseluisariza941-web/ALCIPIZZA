@@ -1,4 +1,5 @@
 // Menú y personalización del plato para la mesera (menu() y pick() de la app original).
+import Medio from '../components/Medio.jsx';
 import { useState } from 'react';
 import { esBebida, itemDesdeSeleccion } from './carrito.js';
 import { Modal } from './componentes.jsx';
@@ -19,7 +20,7 @@ export function Menu({ platos, onElegir }) {
       <div className="grid">
         {vis.map(p => (
           <div className="card" key={p.id}>
-            {p.imagenUrl ? <img className="pim" src={p.imagenUrl} alt={p.nombre} /> : <div className="em">{p.emoji}</div>}
+            {p.imagenUrl ? <Medio className="pim" src={p.imagenUrl} alt={p.nombre} /> : <div className="em">{p.emoji}</div>}
             <h3>{p.nombre}</h3>
             <div className="pills">{p.variantes.map(v => <span className="pl" key={v.id}>{v.nombre}</span>)}</div>
             {!esBebida(p) && <>
@@ -64,7 +65,7 @@ export function Personalizar({ plato: p, onAgregar, onCerrar }) {
   return (
     <Modal etiqueta={p.nombre}>
       <div className="card" style={{ maxWidth: 440, width: '92%', maxHeight: '92vh', overflow: 'auto' }}>
-        {p.imagenUrl && <img className="pim" style={{ height: 200 }} src={p.imagenUrl} alt={p.nombre} />}
+        {p.imagenUrl && <Medio className="pim" style={{ height: 200 }} src={p.imagenUrl} alt={p.nombre} />}
         <h2>{p.emoji} {p.nombre}</h2>
         <label>Tamaño / tipo</label>
         <div className="row">

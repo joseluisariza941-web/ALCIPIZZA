@@ -12,13 +12,13 @@ final class App
     private const MODULOS = [
         Rutas\Auth::class, Rutas\Bitacora::class, Rutas\Publico::class, Rutas\Pedidos::class, Rutas\Admin::class,
         Rutas\Promociones::class, Rutas\Puntos::class,
-        Rutas\Catalogo::class, Rutas\Inventario::class, Rutas\Ajustes::class, Rutas\Usuarios::class,
+        Rutas\Catalogo::class, Rutas\Inventario::class, Rutas\Ajustes::class, Rutas\Usuarios::class, Rutas\UnidadesMedida::class,
     ];
 
     public static function cabeceras(): void
     {
         header("Content-Security-Policy: default-src 'self'; base-uri 'self'; font-src 'self' data: https://fonts.gstatic.com; "
-            . "form-action 'self'; frame-ancestors 'self'; img-src 'self' data: blob: https:; object-src 'none'; "
+            . "form-action 'self'; frame-ancestors 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; object-src 'none'; "
             . "script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             . "upgrade-insecure-requests");
         header('Cross-Origin-Opener-Policy: same-origin');

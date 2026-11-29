@@ -56,7 +56,7 @@ ServerSignature Off
 # Cabeceras para lo estático (index.php pone las suyas con App::cabeceras()).
 <IfModule mod_headers.c>
     <FilesMatch "\.(html|js|mjs|css|png|jpe?g|gif|webp|avif|svg|ico|json|webmanifest|txt|xml|woff2?|ttf|map)$">
-        Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; font-src 'self' data: https://fonts.gstatic.com; form-action 'self'; frame-ancestors 'self'; img-src 'self' data: blob: https:; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; upgrade-insecure-requests"
+        Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; font-src 'self' data: https://fonts.gstatic.com; form-action 'self'; frame-ancestors 'self'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; upgrade-insecure-requests"
         Header always set Cross-Origin-Opener-Policy "same-origin"
         Header always set Cross-Origin-Resource-Policy "same-origin"
         Header always set Origin-Agent-Cluster "?1"

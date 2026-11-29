@@ -22,7 +22,7 @@ export async function setup(ctx) {
   const b = Number(env.ALCI_PORT_BASE || 3100);
   const servidores = [[b + 1, {}], [b + 2, { LOGIN_RATE_MAX: '3' }], [b + 3, { PEDIDOS_WEB_MAX: '2', TIRILLA_MOD_MAX: '3', PUNTOS_SALDO_MAX: '3' }], [b + 4, { CSRF_MAX: '3' }]];
   for (const [puerto, extra] of servidores) {
-    const p = spawn('php', ['-S', `127.0.0.1:${puerto}`, '-t', 'public', 'public/dev-router.php'], {
+    const p = spawn('php', ['-d', 'post_max_size=16M', '-S', `127.0.0.1:${puerto}`, '-t', 'public', 'public/dev-router.php'], {
       cwd: raiz, stdio: ['ignore', 'ignore', 'pipe'],
       env: {
         ...process.env, ...env, APP_ENV: 'test', ALCI_ENV_FILE: path.join(raiz, '.env.test-inexistente'),

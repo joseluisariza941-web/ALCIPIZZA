@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Medio from '../components/Medio.jsx';
 import { useCarga } from './hooks.js';
 import { fd, money, rangoSemana } from './util.js';
 import { ARCHIVADOS, diasDelRango, estrellas, filtrarVentas, kpis, qsReporte } from './reporte.js';
@@ -17,7 +18,7 @@ function Estrella({ e, bebida, titulo }) {
         ? <><div style={{ fontSize: '5rem', margin: '1rem 0' }}>{bebida ? '🥤' : '🍽️'}</div><h3>Aún sin ventas</h3></>
         : <>
           {e.imagenUrl
-            ? <img className="pim" src={e.imagenUrl} alt={e.nombre} style={{ marginTop: '.8rem' }} />
+            ? <Medio className="pim" src={e.imagenUrl} alt={e.nombre} style={{ marginTop: '.8rem' }} />
             : <div style={{ fontSize: '6.5rem', margin: '.5rem 0' }}>{e.emoji}</div>}
           <h3>{e.nombre}</h3>
           <p className="sm">{e.cantidad} vendido(s) en el periodo</p>

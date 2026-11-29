@@ -11,7 +11,7 @@ final class Inventario
 {
     private static function unidad(): \Closure
     {
-        return Z::enumeracion(Unidades::LISTA, 'Unidad no válida (' . implode(', ', Unidades::LISTA) . ')');
+        return Unidades::esquema();
     }
 
     private static function tipo(): \Closure { return Z::enumeracion(['insumo', 'salsa'], 'Tipo no válido'); }

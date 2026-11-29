@@ -1,4 +1,5 @@
 // Ventana para elegir tamaño, extras, quitar ingredientes, salsas y nota (pick() + addM() originales).
+import Medio from './Medio.jsx';
 // Uso: <PersonalizarPlato plato={p} onAgregar={item => ...} onCerrar={() => ...} />  (item = crearItem(...))
 import { useState } from 'react';
 import Modal from './Modal.jsx';
@@ -22,7 +23,7 @@ export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar }) {
   return (
     <Modal>
       <div className="card" style={{ maxWidth: 440, width: '92%', maxHeight: '92vh', overflow: 'auto' }}>
-        {p.imagenUrl && <img className="pim" style={{ height: 200 }} src={p.imagenUrl} alt={p.nombre} />}
+        {p.imagenUrl && <Medio className="pim" style={{ height: 200 }} src={p.imagenUrl} alt={p.nombre} />}
         <h2>{p.emoji} {p.nombre}</h2>
         <label>Tamaño / tipo</label>
         <div className="row">
