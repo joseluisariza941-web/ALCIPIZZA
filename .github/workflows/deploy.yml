@@ -132,20 +132,26 @@ jobs:
           npx knex migrate:latest
           npx knex migrate:list
 
+      # Publicar sin cortes: el orden evita que un usuario vea una página en blanco.
+      #  1) se sube todo menos index.html, sin borrar: los assets nuevos conviven con los viejos;
+      #  2) se sube index.html: ese es el cambio a la versión nueva (ya existen todos sus assets);
+      #  3) al final se borra lo obsoleto (assets viejos), sin subir nada y respetando .well-known/ y error_log.
       - name: Subir public_html
         if: steps.secretos.outputs.omitir != 'true'
         run: |
-          rsync -az --delete --exclude '.well-known/' -e "ssh -p $SSH_PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o StrictHostKeyChecking=yes" deploy/public_html/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/public_html/"
+          ssh_cmd="ssh -p $SSH_PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          destino="$SSH_USER@$SSH_HOST:$DEPLOY_PATH/public_html/"
+          rsync -az --exclude '.well-known/' --exclude '/index.html' -e "$ssh_cmd" deploy/public_html/ "$destino"
+          rsync -az -e "$ssh_cmd" deploy/public_html/index.html "$destino"
+          rsync -az --delete-after --existing --ignore-existing --exclude '.well-known/' --exclude 'error_log' -e "$ssh_cmd" deploy/public_html/ "$destino"
 
+      # API en un solo rsync. --delay-updates deja cada archivo nuevo como temporal y los renombra todos
+      # al final, para que no haya una mezcla de PHP viejo y nuevo. --exclude también protege de --delete:
+      # .env (credenciales) y error_log (lo escribe PHP en el servidor, p. ej. por error_log()) no se tocan.
       - name: Subir alcipizza-api (sin tocar .env)
         if: steps.secretos.outputs.omitir != 'true'
         run: |
-          rsync -az --exclude '.env' -e "ssh -p $SSH_PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o StrictHostKeyChecking=yes" deploy/alcipizza-api/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/alcipizza-api/"
-
-      - name: Sincronizar alcipizza-api/src
-        if: steps.secretos.outputs.omitir != 'true'
-        run: |
-          rsync -az --delete -e "ssh -p $SSH_PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o StrictHostKeyChecking=yes" deploy/alcipizza-api/src/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/alcipizza-api/src/"
+          rsync -az --delete --delay-updates --exclude '.env' --exclude 'error_log' -e "ssh -p $SSH_PORT -i $HOME/.ssh/id_ed25519 -o BatchMode=yes -o StrictHostKeyChecking=yes" deploy/alcipizza-api/ "$SSH_USER@$SSH_HOST:$DEPLOY_PATH/alcipizza-api/"
 
       - name: Comprobar /api/health
         if: steps.secretos.outputs.omitir != 'true'

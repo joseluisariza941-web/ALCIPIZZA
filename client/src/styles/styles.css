@@ -125,3 +125,5 @@ html[data-p=vinotinto] :is(.st,.bd,.pl:not(.ig2),.chip:not(.off),.btn.y,.dr.hoy)
 @keyframes alerta-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (max-width:600px){.alertas{top:auto;right:auto;bottom:1rem;left:50%;transform:translateX(-50%);flex-direction:column-reverse}}
 .aviso-login{margin-top:1rem;padding:.6rem .8rem;border:3px solid var(--ln);border-left:10px solid #C62828;border-radius:12px;background:var(--card);color:var(--ink);font-weight:700}
+.aviso-version{position:fixed;top:.5rem;right:.5rem;display:flex;align-items:center;gap:.6rem;background:var(--a2);color:#1c120a;border:3px solid #1c120a;border-radius:12px;padding:.4rem .7rem;font-weight:800;font-size:.9rem;z-index:70;box-shadow:4px 4px 0 #1c120a}
+.aviso-version button{font:inherit;font-weight:800;background:#1c120a;color:#fff;border:0;border-radius:8px;padding:.3rem .7rem;cursor:pointer}

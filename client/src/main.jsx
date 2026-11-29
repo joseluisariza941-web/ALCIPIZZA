@@ -6,6 +6,9 @@ import { paletasCss, ThemeProvider } from './theme/useTheme.js';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import { AlertasProvider } from './components/Alertas.jsx';
 import App from './App.jsx';
+import { vigilarVersion } from './version.js';
+
+if (!import.meta.env.DEV) vigilarVersion(); // avisa si hay una versión nueva desplegada
 
 document.getElementById('ps').textContent = paletasCss;
 

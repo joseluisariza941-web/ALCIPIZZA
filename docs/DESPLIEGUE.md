@@ -103,11 +103,29 @@ El workflow guarda la privada en `~/.ssh` con permisos `600` y registra la huell
 
 `node php-api/scripts/build-deploy.mjs --no-sql` genera `deploy/` con el build de React ya compilado (el workflow hace antes `npm ci` en `client/`). Luego:
 
-- `deploy/public_html/` → `$DEPLOY_PATH/public_html/` con `rsync -az --delete`: se sube el `.htaccess` del paquete (si lo habías cambiado a mano en el servidor, se reemplaza).
-- `deploy/alcipizza-api/` → `$DEPLOY_PATH/alcipizza-api/` con `--exclude .env`: **nunca** borra ni sobrescribe `alcipizza-api/.env`.
-- `deploy/alcipizza-api/src/` → `$DEPLOY_PATH/alcipizza-api/src/` con `--delete`: el borrado solo afecta a `src/`.
+- `deploy/public_html/` → `$DEPLOY_PATH/public_html/` en tres pasadas de rsync (ver «Publicar sin cortes»): se sube el `.htaccess` del paquete (si lo habías cambiado a mano en el servidor, se reemplaza). `.well-known/` nunca se toca.
+- `deploy/alcipizza-api/` → `$DEPLOY_PATH/alcipizza-api/` con un solo `rsync -az --delete --delay-updates`, excluyendo `.env` y `error_log`: **nunca** borra ni sobrescribe `alcipizza-api/.env`.
 - Al terminar comprueba `$SITE_URL/api/health` hasta 5 veces con 5 s entre intentos y falla si no devuelve `ok: true`.
 
 ### Migraciones
 
-El despliegue automático usa `--no-sql` y no toca la base de datos. Cuando haya migraciones nuevas en `server/migrations/`, aplícalas **a mano** en la base de producción (con los permisos de tu usuario de hPanel). No reimportes `schema.sql` sobre una base con datos: solo aplica los cambios nuevos, como se indica en «Actualizar a una versión nueva».
+Desde el 28/11/2026 el despliegue automático aplica las migraciones solo, en el paso «Respaldar la base y aplicar migraciones», que se ejecuta **antes** de subir el código:
+
+1. Lee las credenciales de la base desde el `.env` del servidor, por SSH.
+2. Hace un respaldo comprimido (gzip) en `~/respaldos` del servidor y conserva los últimos 20.
+3. Abre un túnel SSH y ejecuta `npx knex migrate:latest` con las migraciones de `server/migrations/`.
+
+Si cualquiera de estos pasos falla, el despliegue se detiene y no se sube código. No hace falta aplicar migraciones a mano en producción.
+
+Las migraciones deben ser aditivas y compatibles con el código anterior, porque durante unos segundos conviven con él; ver «Publicar sin cortes». No reimportes `schema.sql` sobre una base con datos.
+
+### Publicar sin cortes
+
+Orden de la subida, pensado para que ningún usuario vea una página en blanco ni PHP a medias:
+
+1. **public_html, sin borrar:** se suben todos los archivos menos `index.html`; los assets nuevos (con hash) quedan junto a los viejos, que el `index.html` actual sigue usando.
+2. **`index.html`:** se sube después; es el cambio a la versión nueva y todos sus assets ya existen.
+3. **Limpieza:** una última pasada con `--delete-after` borra los assets obsoletos (respeta `.well-known/`).
+4. **API:** un solo rsync con `--delay-updates`, que renombra todos los archivos PHP nuevos al final (casi a la vez).
+
+Regla para las migraciones: corren **antes** de subir el código, así que durante unos segundos el código anterior convive con la base nueva. Deben ser **aditivas y compatibles con el código previo**: agregar columnas (nulas o con valor por defecto) y tablas; **nunca** borrar ni renombrar en el mismo release algo que el código actual use. La limpieza destructiva (borrar o renombrar columnas/tablas) va en un release posterior, cuando ya nada la use.
