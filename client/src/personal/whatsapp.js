@@ -1,9 +1,11 @@
 // Ticket por WhatsApp, igual que waLink() original.
 import { fechaHora, pesos } from './formato.js';
+import { lineasCombo } from '../cliente/formato.js';
 
 /** @param {any} o Pedido de la API @param {{n:string, tel:string}} cfg */
 export function textoWhatsApp(o, cfg) {
   const linea = c => `• ${c.nombre} (${c.variante}) ${pesos(c.precioUnitario)}`
+    + (c.componentes?.length ? ' · lleva: ' + lineasCombo(c.componentes).join(', ') : '')
     + (c.sin?.length ? ' · sin ' + c.sin.join(', ') : '')
     + (c.salsas?.length ? ' · salsas: ' + c.salsas.join(', ') : '')
     + (c.extras?.length ? ' · + ' + c.extras.map(e => e.nombre).join(', ') : '')

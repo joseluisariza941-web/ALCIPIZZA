@@ -11,7 +11,7 @@ final class App
     /** Módulos de rutas, en el mismo orden que app.js (la primera coincidencia gana). */
     private const MODULOS = [
         Rutas\Auth::class, Rutas\Bitacora::class, Rutas\Publico::class, Rutas\Pedidos::class, Rutas\Admin::class,
-        Rutas\Promociones::class, Rutas\Puntos::class,
+        Rutas\Promociones::class, Rutas\Combos::class, Rutas\Puntos::class,
         Rutas\Catalogo::class, Rutas\Inventario::class, Rutas\Ajustes::class, Rutas\Usuarios::class, Rutas\UnidadesMedida::class,
     ];
 
@@ -96,6 +96,6 @@ final class App
         } catch (\Throwable $e) {
             error_log('[alcipizza] sesión: ' . $e);
         }
-        Respuesta::enviar($res->status, $res->datos, $res->sinCuerpo);
+        Respuesta::enviar($res->status, $res->datos, $res->sinCuerpo, $res->tipo, $res->cabeceras);
     }
 }

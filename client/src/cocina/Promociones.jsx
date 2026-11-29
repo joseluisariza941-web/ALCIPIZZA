@@ -4,6 +4,10 @@ import Modal from '../components/Modal.jsx';
 import { useCarga } from './hooks.js';
 import { DIAS, aForm, errorPromo, promoBody, promoVacia, resumenPromo } from './promociones.js';
 import { aviso, exito, toastError } from './toast.js';
+import CampoMedia from './CampoMedia.jsx';
+import Combos from './Combos.jsx';
+import EstadisticasPromos from './EstadisticasPromos.jsx';
+import PuntosFidelidad from './PuntosFidelidad.jsx';
 
 /** Formulario de una promoción (nueva o existente). */
 function Formulario({ promo, platos, categorias, onCerrar, onGuardado }) {
@@ -63,6 +67,8 @@ function Formulario({ promo, platos, categorias, onCerrar, onGuardado }) {
           <label>Fecha de inicio<input type="date" value={f.inicio} onChange={e => campo('inicio', e.target.value)} /></label>
           <label>Fecha de fin<input type="date" value={f.fin} onChange={e => campo('fin', e.target.value)} /></label>
         </div>
+        <p className="sm">La fecha de fin es la fecha límite: pasada, la promoción se desactiva sola.</p>
+        <CampoMedia valor={f.media} actual={promo ? { url: promo.mediaUrl, tipo: promo.mediaTipo } : undefined} onCambio={v => campo('media', v)} />
         <p className="sm" style={{ marginTop: '.6rem' }}>Días de la semana (sin marcar ninguno vale todos los días)</p>
         <div className="row">
           {DIAS.map((d, i) => (
@@ -91,8 +97,8 @@ function Formulario({ promo, platos, categorias, onCerrar, onGuardado }) {
 const fechas = p => `${p.inicio} al ${p.fin}`;
 const cuando = p => [p.dias ? p.dias.map(i => DIAS[i].slice(0, 3)).join(', ') : 'Todos los días', p.horaDesde ? `${p.horaDesde} a ${p.horaHasta}` : ''].filter(Boolean).join(' · ');
 
-/** Pestaña Promociones: lista, formulario, eliminar y restaurar. */
-export default function Promociones() {
+/** Lista de promociones: formulario, eliminar y restaurar. */
+function ListaPromociones() {
   const [elim, setElim] = useState(false);
   const [editando, setEditando] = useState(/** @type {undefined|null|any} */ (undefined));
   const r = useCarga(elim ? '/api/promociones?eliminados=1' : '/api/promociones', /** @type {any[]} */ ([]));
@@ -111,7 +117,6 @@ export default function Promociones() {
 
   return (
     <>
-      <h2>Promociones</h2>
       <label style={{ margin: '.6rem 0' }}>
         <input type="checkbox" style={{ width: 'auto' }} checked={elim} onChange={e => setElim(e.target.checked)} /> Ver eliminadas
       </label>
@@ -141,6 +146,46 @@ export default function Promociones() {
         <Formulario promo={editando} platos={pl.data} categorias={categorias}
           onCerrar={() => setEditando(undefined)} onGuardado={() => { setEditando(undefined); r.recargar(); }} />
       )}
+    </>
+  );
+}
+
+const SECCIONES = [['promociones', 'Promociones'], ['combos', 'Combos'], ['estadisticas', 'Estadísticas'], ['puntos', 'Puntos de Fidelidad']];
+
+/** Interruptores globales: apagar Promociones lo apaga todo (descuentos, combos y carrusel); Combos apaga solo los combos. */
+function Interruptores() {
+  const r = useCarga('/api/public/config', /** @type {any} */ (null));
+  const c = r.data?.config || {};
+  async function cambiar(clave, valor) {
+    try { await api.put('/api/config', { [clave]: valor }); exito(valor ? 'Activado' : 'Desactivado'); } catch (e) { toastError(e); }
+    r.recargar();
+  }
+  return (
+    <div className="row" style={{ margin: '.4rem 0 1rem' }}>
+      <label style={{ margin: 0 }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={c.promocionesActivas !== false} onChange={e => cambiar('promocionesActivas', e.target.checked)} /> Promociones habilitadas
+      </label>
+      <label style={{ margin: 0 }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={c.combosActivos !== false} onChange={e => cambiar('combosActivos', e.target.checked)} /> Combos habilitados
+      </label>
+    </div>
+  );
+}
+
+/** Pestaña Promociones: promociones, combos, estadísticas y puntos de fidelidad. */
+export default function Promociones() {
+  const [sec, setSec] = useState('promociones');
+  return (
+    <>
+      <h2>Promociones</h2>
+      <Interruptores />
+      <div className="sub">
+        {SECCIONES.map(([k, t]) => <button key={k} className={'btn s ' + (sec === k ? '' : 'y')} aria-pressed={sec === k} onClick={() => setSec(k)}>{t}</button>)}
+      </div>
+      {sec === 'promociones' && <ListaPromociones />}
+      {sec === 'combos' && <Combos />}
+      {sec === 'estadisticas' && <EstadisticasPromos />}
+      {sec === 'puntos' && <PuntosFidelidad />}
     </>
   );
 }

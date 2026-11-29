@@ -10,7 +10,11 @@ use Alci\Core\V;
 /** Promociones (descuentos por plato, categoría o total). El servidor es quien calcula siempre el descuento. */
 final class Promociones
 {
-    private const SELECT = 'SELECT pr.*, c.nombre AS categoria_nombre FROM promociones pr LEFT JOIN categorias c ON c.id = pr.categoria_id';
+    // Sin la columna media_url (puede pesar hasta 8 MB): solo se sabe si hay multimedia.
+    private const SELECT = 'SELECT pr.id, pr.nombre, pr.tipo, pr.alcance, pr.plato_id, pr.categoria_id, pr.valor, pr.monto_minimo, pr.inicio, pr.fin,
+        pr.dias, pr.hora_desde, pr.hora_hasta, pr.activa, pr.creado_en, pr.eliminado_en, pr.media_tipo, pr.media_version,
+        (pr.media_url IS NOT NULL) AS tiene_media, c.nombre AS categoria_nombre
+        FROM promociones pr LEFT JOIN categorias c ON c.id = pr.categoria_id';
     private const VIGENTES = 'pr.eliminado_en IS NULL';
 
     public static function etiqueta(array $p): string
@@ -55,6 +59,8 @@ final class Promociones
             'dias' => ($f['dias'] ?? '') !== '' ? array_map('intval', explode(',', $f['dias'])) : null,
             'horaDesde' => $f['hora_desde'] ?: null, 'horaHasta' => $f['hora_hasta'] ?: null,
             'activa' => (bool) (int) $f['activa'],
+            'mediaUrl' => (int) $f['tiene_media'] ? Medios::url('promocion', (int) $f['id'], $f['media_version']) : null,
+            'mediaTipo' => (int) $f['tiene_media'] ? $f['media_tipo'] : null,
         ];
         $p['vigente'] = self::vigente($p);
         $p['etiqueta'] = self::etiqueta($p);
@@ -68,8 +74,15 @@ final class Promociones
         return array_map([self::class, 'aApi'], Db::todos(self::SELECT . " WHERE $where ORDER BY pr.id DESC"));
     }
 
+    /** Interruptor global de Promociones (por defecto encendido): apagado, no hay promociones vigentes ni descuentos. */
+    public static function habilitadas(): bool
+    {
+        return (Config::leer()['promocionesActivas'] ?? true) !== false;
+    }
+
     public static function vigentes(): array
     {
+        if (!self::habilitadas()) return [];
         return array_values(array_filter(self::todas(), fn($p) => $p['vigente']));
     }
 
