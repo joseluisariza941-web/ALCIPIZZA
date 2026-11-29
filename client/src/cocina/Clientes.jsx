@@ -5,7 +5,7 @@ import { fd } from './util.js';
 import { TIPOS_MOV, puntosTxt } from './puntos.js';
 
 /** Movimientos de puntos de un cliente. */
-function Movimientos({ celular, onCerrar }) {
+export function Movimientos({ celular, onCerrar }) {
   const r = useCarga(`/api/puntos/clientes/${celular}/movimientos`, /** @type {any} */ (null));
   const d = r.data;
   return (

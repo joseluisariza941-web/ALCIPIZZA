@@ -43,6 +43,16 @@ export function alternarExtra(sel, id, extras) {
   return [...sel.filter(x => !mismoGrupo.includes(x)), id];
 }
 
+/**
+ * Ítem del carrito para un combo: precio y componentes vienen del servidor, que los vuelve a validar al pedir.
+ * @param {{id:number, nombre:string, precio:number, componentes?:any[]}} combo
+ */
+export const itemDeCombo = combo => ({
+  comboId: combo.id, emoji: '🎁', nombre: combo.nombre, variante: 'Combo', precio: combo.precio,
+  componentes: (combo.componentes || []).map(c => ({ nombre: c.nombre, variante: c.variante, cantidad: c.cantidad })),
+  extras: [], salsas: [], sin: [], nota: '', extrasNombres: [],
+});
+
 /** @param {{precio:number}[]} items */
 export const totalCarrito = items => items.reduce((a, c) => a + c.precio, 0);
 
@@ -58,7 +68,7 @@ export const celularValido = celular => /^3\d{9}$/.test(normalizarCelular(celula
 
 /** Ítems de un Pedido de la API al carrito (para editar). @param {{items?: any[]}} pedido */
 export function itemsDePedido(pedido) {
-  return (pedido?.items || []).map(it => ({
+  return (pedido?.items || []).map(it => it.comboId ? { ...itemDeCombo({ id: it.comboId, nombre: it.nombre, precio: it.precioUnitario || 0, componentes: it.componentes }), nota: it.nota || '' } : ({
     platoId: it.platoId, varianteId: it.varianteId, extras: (it.extras || []).map(e => e.id),
     salsas: it.salsas || [], sin: it.sin || [], nota: it.nota || '',
     emoji: it.emoji, nombre: it.nombre, variante: it.variante,
@@ -104,7 +114,7 @@ export function validarPedido(items, f) {
  * Ítems del cuerpo de un pedido (el servidor recalcula precios).
  * @param {ItemCarrito[]} items
  */
-export const itemsPedido = items => items.map(c => ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras, salsas: c.salsas, sin: c.sin, nota: c.nota }));
+export const itemsPedido = items => items.map(c => c.comboId ? { comboId: c.comboId, nota: c.nota || '' } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras, salsas: c.salsas, sin: c.sin, nota: c.nota }));
 
 /**
  * Cuerpo de POST /api/pedidos para el cliente web (docs/API.md).

@@ -6,6 +6,9 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Shell from '../components/Shell.jsx';
 import { carritoDesdePedido, cuerpoPedido, validarPedido } from '../personal/carrito.js';
+import { itemDeCombo } from '../cliente/carrito.js';
+import CombosMenu from '../components/CombosMenu.jsx';
+import PromoCarrusel, { accionCarrusel } from '../components/PromoCarrusel.jsx';
 import CobroModal from '../personal/CobroModal.jsx';
 import { Historial, Recibo } from '../personal/Historial.jsx';
 import { Menu, Personalizar } from '../personal/Menu.jsx';
@@ -25,6 +28,7 @@ export default function MeseraPage() {
 
   const [tab, setTab] = useState(/** @type {'n'|'h'} */ ('n'));
   const [menu, setMenu] = useState(/** @type {any[]} */ ([]));
+  const [combos, setCombos] = useState(/** @type {any[]} */ ([]));
   const [cfg, setCfg] = useState(CONFIG_VACIA);
   const [pedidos, setPedidos] = useState(/** @type {any[]} */ ([]));
   const [cart, setCart] = useState(/** @type {import('../personal/carrito.js').ItemCarrito[]} */ ([]));
@@ -36,6 +40,7 @@ export default function MeseraPage() {
 
   useEffect(() => {
     api.get('/api/menu').then(setMenu).catch(() => aviso('No se pudo cargar el menú', 'error'));
+    api.get('/api/public/combos').then(r => { if (Array.isArray(r)) setCombos(r); }).catch(() => {});
     api.get('/api/public/config').then(r => setCfg(c => ({ config: r.config, pagos: r.pagos || [], puntos: { ...c.puntos, ...(r.puntos || {}) } }))).catch(() => {});
   }, [aviso]);
 
@@ -94,6 +99,14 @@ export default function MeseraPage() {
     },
   };
 
+  const agregarCombo = combo => { setCart(c => [...c, itemDeCombo(combo)]); aviso('Combo agregado', 'exito'); };
+  const alCarrusel = item => {
+    const a = accionCarrusel(item, { combos, platos: menu });
+    if (a.tipo === 'combo') agregarCombo(a.combo);
+    else if (a.tipo === 'plato') setModal({ tipo: 'pick', plato: a.plato });
+    else document.getElementById('menu-mesera')?.scrollIntoView?.({ behavior: 'smooth' });
+  };
+
   const nListos = historial(pedidos, user.id).listos.length;
 
   return (
@@ -105,7 +118,7 @@ export default function MeseraPage() {
         </div>
         {tab === 'n'
           ? <div className="cols">
-            <div><Menu platos={menu} onElegir={p => setModal({ tipo: 'pick', plato: p })} /></div>
+            <div id="menu-mesera"><PromoCarrusel compacto onElegir={alCarrusel} /><CombosMenu combos={combos} onAgregar={agregarCombo} /><Menu platos={menu} onElegir={p => setModal({ tipo: 'pick', plato: p })} /></div>
             <Ticket cart={cart} datos={datos} mesas={cfg.config.mesas} edit={edit} onDatos={setDatos}
               onQuitar={i => setCart(cart.filter((_, j) => j !== i))} onEnviar={enviar} onCancelarEdicion={limpiar} />
           </div>

@@ -50,7 +50,7 @@ export default function PreTicket({
       {items.length ? items.map((c, i) => (
         <p className="r" key={i}>
           <span>{c.emoji} {c.nombre} <small>({c.variante})</small>
-            <DetalleItem sin={c.sin} extras={c.extrasNombres} salsas={c.salsas} nota={c.nota} /></span>
+            <DetalleItem componentes={c.componentes} sin={c.sin} extras={c.extrasNombres} salsas={c.salsas} nota={c.nota} /></span>
           <span>{pesos(c.precio)} <button className="x" aria-label="Quitar" onClick={() => onQuitar(i)}>✕</button></span>
         </p>
       )) : <p className="sm">Elige un plato del menú para empezar tu pedido.</p>}

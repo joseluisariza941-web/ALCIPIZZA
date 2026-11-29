@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Alci\Rutas;
 
 use Alci\Core\{Auth, Db, Fmt, HttpError, RateLimit, Request, Router};
-use Alci\Servicios\Puntos as Pt;
+use Alci\Servicios\{Estadisticas, Puntos as Pt};
 
 /** Puntos de fidelidad: saldo público por celular y consulta para cocina. */
 final class Puntos
@@ -18,6 +18,11 @@ final class Puntos
             $a = Pt::ajustes();
             return ['celular' => $cel, 'activo' => $a['activo'], 'saldo' => Pt::saldo($cel),
                 'puntosCanje' => $a['canje'], 'descuentoCanje' => $a['descuento']];
+        });
+
+        $r->get('/api/puntos/estadisticas', function (Request $req) {
+            Auth::rol($req, 'cocina');
+            return Estadisticas::puntos($req->query);
         });
 
         $r->get('/api/puntos/clientes', function (Request $req) {

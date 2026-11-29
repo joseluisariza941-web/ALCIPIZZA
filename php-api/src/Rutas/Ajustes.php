@@ -25,6 +25,8 @@ final class Ajustes
             'sonido' => Z::opcional(Z::enumeracion(Config::SONIDOS, 'Sonido no válido (' . implode(', ', Config::SONIDOS) . ')')),
             'domiciliosActivos' => Z::opcional(Z::booleano()),
             'puntosActivos' => Z::opcional(Z::booleano()),
+            'promocionesActivas' => Z::opcional(Z::booleano()),
+            'combosActivos' => Z::opcional(Z::booleano()),
             'puntosPorMil' => Z::opcional(Z::numero(entero: true, min: [0, 'Puntos por cada $1.000 no válidos'], max: [1000, null])),
             'puntosCanje' => Z::opcional(Z::numero(entero: true, min: [1, 'Puntos por canje no válidos'], max: [100000, null])),
             'descuentoCanje' => Z::opcional(Z::numero(entero: true, min: [0, 'Descuento por canje no válido'], max: [10000000, null])),

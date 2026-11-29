@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { usePublicConfig } from '../components/ConfigContext.jsx';
+import { lineasCombo } from '../cliente/formato.js';
 import { botonEstado, hora, money, siguienteEstado, waLink } from './util.js';
 import { exito, toastError } from './toast.js';
 import CobroModal from '../personal/CobroModal.jsx';
@@ -17,6 +18,7 @@ function Item({ c }) {
   return (
     <p>
       1× {c.emoji} {c.nombre} ({c.variante})
+      {lineasCombo(c.componentes).map(l => <span key={l}><br /><small>{l}</small></span>)}
       {c.sin?.length > 0 && <><br /><small>SIN {c.sin.join(', ')}</small></>}
       {c.extras?.length > 0 && <><br /><small>+ {c.extras.map(e => e.nombre).join(', ')}</small></>}
       {c.salsas?.length > 0 && <><br /><small>SALSAS: {c.salsas.join(', ')}</small></>}

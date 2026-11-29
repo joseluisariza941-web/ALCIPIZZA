@@ -38,11 +38,13 @@ final class Request
 
         $body = null;
         if (!in_array($method, ['GET', 'HEAD', 'OPTIONS'], true)) {
-            if ((int) ($headers['content-length'] ?? 0) > 5 * 1024 * 1024) {
-                throw new HttpError(413, 'La solicitud es demasiado grande');
-            }
+            // Combos y promociones llevan imagen, video o GIF (hasta 8 MB) en base64: tope más alto solo ahí.
+            $conMedia = (bool) preg_match('#^/api/(combos|promociones)(/\d+)?$#', $path);
+            $limite = $conMedia ? 12 * 1024 * 1024 : 5 * 1024 * 1024;
+            $grande = $conMedia ? 'El archivo es demasiado grande (máximo 8 MB)' : 'La solicitud es demasiado grande';
+            if ((int) ($headers['content-length'] ?? 0) > $limite) throw new HttpError(413, $grande);
             $crudo = file_get_contents('php://input') ?: '';
-            if (strlen($crudo) > 5 * 1024 * 1024) throw new HttpError(413, 'La solicitud es demasiado grande');
+            if (strlen($crudo) > $limite) throw new HttpError(413, $grande);
             if (trim($crudo) !== '' && str_contains($headers['content-type'] ?? '', 'json')) {
                 try {
                     $body = json_decode($crudo, true, 64, JSON_THROW_ON_ERROR);

@@ -19,6 +19,8 @@ export function promoBody(f) {
   if (f.alcance === 'plato') b.platoId = Number(f.platoId);
   if (f.alcance === 'categoria') b.categoria = f.categoria;
   if (f.alcance === 'total' && f.montoMinimo !== '') b.montoMinimo = Number(f.montoMinimo);
+  // la multimedia solo viaja si cambió (data URL) o se quitó (null)
+  if (f.media !== undefined) b.media = f.media;
   return b;
 }
 

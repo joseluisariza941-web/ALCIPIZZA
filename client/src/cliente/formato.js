@@ -1,5 +1,8 @@
 // Formatos compartidos (mismos que app.js original: $$, fd, h12).
 
+/** Líneas de lo que lleva un combo: [{cantidad, nombre, variante}] → ["2× Hamburguesa (Doble carne)"]. @param {{cantidad:number,nombre:string,variante?:string}[]} [cs] */
+export const lineasCombo = cs => (cs || []).map(c => `${c.cantidad}× ${c.nombre}${c.variante ? ` (${c.variante})` : ''}`);
+
 /** Pesos colombianos sin decimales: 28000 → "$28.000". @param {number} n */
 export const pesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
 

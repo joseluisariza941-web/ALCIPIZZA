@@ -1,4 +1,5 @@
 // Lógica pura del panel de cocina (portada de app.js original).
+import { lineasCombo } from '../cliente/formato.js';
 
 /** @param {number} n @returns {string} Pesos como en el original: $28.000 */
 export const money = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
@@ -39,7 +40,7 @@ export function waLink(o, cfg) {
     fd(o.creadoEn),
     `${o.destino}${o.cliente ? ' · ' + o.cliente : ''}${o.telefono ? ' · Tel ' + o.telefono : ''}${o.direccion ? ' · ' + o.direccion : ''}`,
     '',
-    ...o.items.map(c => `• ${c.nombre} (${c.variante}) ${money(itemTotal(c))}${c.sin?.length ? ' · sin ' + c.sin.join(', ') : ''}${c.salsas?.length ? ' · salsas: ' + c.salsas.join(', ') : ''}${c.extras?.length ? ' · + ' + c.extras.map(e => e.nombre).join(', ') : ''}${c.nota ? ' · "' + c.nota + '"' : ''}`),
+    ...o.items.map(c => `• ${c.nombre} (${c.variante}) ${money(itemTotal(c))}${c.componentes?.length ? ' · lleva: ' + lineasCombo(c.componentes).join(', ') : ''}${c.sin?.length ? ' · sin ' + c.sin.join(', ') : ''}${c.salsas?.length ? ' · salsas: ' + c.salsas.join(', ') : ''}${c.extras?.length ? ' · + ' + c.extras.map(e => e.nombre).join(', ') : ''}${c.nota ? ' · "' + c.nota + '"' : ''}`),
     '',
     `*TOTAL ${money(o.total)}*`,
     o.pagoEstado === 'pagado' ? 'Pagado con ' + mp : 'Pago pendiente' + (mp ? ' (' + mp + ')' : ''),

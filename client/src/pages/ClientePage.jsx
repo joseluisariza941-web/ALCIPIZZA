@@ -7,13 +7,15 @@ import Modal from '../components/Modal.jsx';
 import MenuPlatos from '../components/MenuPlatos.jsx';
 import PersonalizarPlato from '../components/PersonalizarPlato.jsx';
 import PreTicket, { formVacio } from '../components/PreTicket.jsx';
+import CombosMenu from '../components/CombosMenu.jsx';
+import PromoCarrusel, { accionCarrusel } from '../components/PromoCarrusel.jsx';
 import DetalleItem from '../components/DetalleItem.jsx';
 import IconoWhatsApp from '../components/IconoWhatsApp.jsx';
 import { toast } from '../components/toast.jsx';
 import { logoDe, usePublicConfig } from '../components/ConfigContext.jsx';
 import { pesos } from '../cliente/formato.js';
 import { estaAbierto, filasHorario } from '../cliente/horario.js';
-import { DESTINOS, cuerpoCotizar, cuerpoPedido, formDePedido, itemsDePedido, pideMesa, totalCarrito, validarPedido } from '../cliente/carrito.js';
+import { DESTINOS, itemDeCombo, cuerpoCotizar, cuerpoPedido, formDePedido, itemsDePedido, pideMesa, totalCarrito, validarPedido } from '../cliente/carrito.js';
 import { borrarEdicion, guardarTirilla, leerEdicion, leerTirilla, urlTirilla } from '../cliente/tirillaLocal.js';
 
 export default function ClientePage() {
@@ -42,7 +44,7 @@ function Cartel() {
   );
 }
 
-function Hero() {
+function Hero({ carrusel }) {
   const { config: c } = usePublicConfig();
   const stk = [['🍔', '-12deg', '2%', 0, 0], ['🌭', '10deg', '20%', 90, -1], ['🍕', '-6deg', '6%', 170, -2], ['🥤', '14deg', '30%', 18, -3], ['🌮', '-16deg', '36%', 140, -1.5]];
   return (
@@ -53,6 +55,7 @@ function Hero() {
         ))}
         <div className="hl"><img className="hlogo" src={logoDe(c)} alt={c.n} /><h1>{c.w1}</h1></div>
         <p>{c.w2}</p><span className="st">{c.w3}</span><span className="st y">{c.w4}</span>
+        {carrusel}
       </section>
       <div className="mq"><span>🍔 Hamburguesas ✦ 🍕 Pizzas ✦ 🌭 Perros ✦ 🌮 Tacos ✦ 🫓 Arepas ✦ 🍟 Salchipapas ✦ 🥤 Bebidas frías ✦ {c.w4} ✦ </span></div>
     </>
@@ -86,6 +89,7 @@ function Cliente() {
   const navigate = useNavigate();
   const pagos = todos.filter(x => x.activo !== false);
   const [platos, setPlatos] = useState([]);
+  const [combos, setCombos] = useState([]);
   const [elegido, setElegido] = useState(null);
   const [edicion, setEdicion] = useState(leerEdicion);
   const [items, setItems] = useState(() => (edicion ? itemsDePedido(edicion.pedido) : []));
@@ -106,6 +110,12 @@ function Cliente() {
     let vivo = true;
     api.get('/api/menu').then(m => { if (vivo) setPlatos(Array.isArray(m) ? m : m?.platos || []); })
       .catch(e => toast(e.message, 'error'));
+    return () => { vivo = false; };
+  }, []);
+
+  useEffect(() => {
+    let vivo = true;
+    api.get('/api/public/combos').then(r => { if (vivo && Array.isArray(r)) setCombos(r); }).catch(() => {});
     return () => { vivo = false; };
   }, []);
 
@@ -175,17 +185,25 @@ function Cliente() {
     }
   };
 
+  const agregarCombo = combo => { setItems(l => [...l, itemDeCombo(combo)]); toast('Combo agregado a tu pedido', 'exito'); };
+  const alCarrusel = item => {
+    const a = accionCarrusel(item, { combos, platos });
+    if (a.tipo === 'combo') agregarCombo(a.combo);
+    else if (a.tipo === 'plato') setElegido(a.plato);
+    else document.getElementById('menu')?.scrollIntoView?.({ behavior: 'smooth' });
+  };
+
   const mp = pagos.find(x => x.codigo === f.metodoPago);
   const resumen = f.destino + (pideMesa(f.destino) ? ' · Mesa ' + f.mesa : '') + (f.cliente ? ' · ' + f.cliente : '')
     + (f.direccion ? ' · ' + f.direccion : '') + (f.telefono ? ' · 📞 ' + f.telefono : '') + ' · Pago: ' + (mp?.nombre || '');
 
   return (
     <>
-      <Hero />
+      <Hero carrusel={<PromoCarrusel onElegir={alCarrusel} />} />
       <Cartel />
       <MiPedido />
       <div className="cols">
-        <div><MenuPlatos platos={platos} onElegir={setElegido} /></div>
+        <div id="menu"><CombosMenu combos={combos} onAgregar={agregarCombo} /><MenuPlatos platos={platos} onElegir={setElegido} /></div>
         <PreTicket items={items} onQuitar={i => setItems(l => l.filter((_, j) => j !== i))} form={f} onForm={setForm}
           pagos={pagos} mesas={c.mesas} onEnviar={enviar} enviando={enviando}
           domiciliosActivos={domiciliosActivos} puntos={puntos} cotizacion={cotizacion} />
@@ -200,7 +218,7 @@ function Cliente() {
             {items.map((it, i) => (
               <p className="r" key={i}>
                 <span>{it.emoji} <b>{it.nombre}</b> ({it.variante})
-                  <DetalleItem sin={it.sin} extras={it.extrasNombres} salsas={it.salsas} nota={it.nota} /></span>
+                  <DetalleItem componentes={it.componentes} sin={it.sin} extras={it.extrasNombres} salsas={it.salsas} nota={it.nota} /></span>
                 <b>{pesos(it.precio)}</b>
               </p>
             ))}

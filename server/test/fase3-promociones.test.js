@@ -28,7 +28,7 @@ describe('Fase 3 · B11 CRUD de promociones', () => {
     const p = await crear({ dias: [0, 1, 2], horaDesde: '10:00', horaHasta: '14:30' });
     expect(p).toEqual({
       id: expect.any(Number), nombre: 'Promo T3', tipo: 'porcentaje', alcance: 'plato', platoId: hamb().id, categoria: null,
-      valor: 10, montoMinimo: null, inicio: dia(-1), fin: dia(1), dias: [0, 1, 2], horaDesde: '10:00', horaHasta: '14:30',
+      valor: 10, montoMinimo: null, mediaUrl: null, mediaTipo: null, inicio: dia(-1), fin: dia(1), dias: [0, 1, 2], horaDesde: '10:00', horaHasta: '14:30',
       activa: true, vigente: expect.any(Boolean), etiqueta: '10% de descuento',
     });
     expect((await admin.get('/api/promociones').expect(200)).body.map(x => x.id)).toContain(p.id);

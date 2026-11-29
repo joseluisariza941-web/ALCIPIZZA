@@ -124,6 +124,14 @@ final class Pedidos
     private static function validarItem(mixed $c, array $path): array
     {
         $c = self::objeto($c, true, $path);
+        if (array_key_exists('comboId', $c)) {
+            // Un combo se pide por su id: precio y componentes los pone el servidor. No lleva extras, salsas ni exclusiones.
+            return [
+                'comboId' => self::enteroPositivo($c['comboId'], true, [...$path, 'comboId'], 'Falta el combo'),
+                'extras' => [], 'salsas' => [], 'sin' => [],
+                'nota' => array_key_exists('nota', $c) ? self::texto($c['nota'], true, [...$path, 'nota'], 300) : '',
+            ];
+        }
         $out = [
             'platoId' => self::enteroPositivo($c['platoId'] ?? null, array_key_exists('platoId', $c), [...$path, 'platoId'], 'Falta el plato'),
             'varianteId' => self::enteroPositivo($c['varianteId'] ?? null, array_key_exists('varianteId', $c), [...$path, 'varianteId'], 'Elige el tamaño'),
@@ -179,12 +187,25 @@ final class Pedidos
     /** Recalcula precios y valida que todo pertenezca al plato. @return array{items: list<array>, total: int|float} */
     public static function cotizar(array $items): array
     {
-        $ids = array_values(array_unique(array_map(fn($i) => $i['platoId'], $items)));
+        $ids = array_values(array_unique(array_filter(array_map(fn($i) => $i['platoId'] ?? null, $items))));
         $platos = [];
+        $combos = [];
         foreach (Menu::cargarPlatos(true, $ids) as $p) $platos[$p['id']] = $p;
         $total = 0;
         $out = [];
         foreach ($items as $c) {
+            if (isset($c['comboId'])) {
+                // el combo se valida contra la base: vigente (activo, dentro de su fecha límite y con Promociones encendido)
+                $combo = $combos[$c['comboId']] ??= Combos::paraPedido($c['comboId']);
+                if (!$combo) throw new HttpError(400, 'Hay un combo que ya no está disponible');
+                $total += $combo['precio'];
+                $out[] = [
+                    'plato_id' => null, 'categoria' => null, 'variante_id' => null, 'nombre' => $combo['nombre'], 'emoji' => '🎁',
+                    'variante' => 'Combo', 'precio_unitario' => $combo['precio'], 'nota' => $c['nota'] !== '' ? $c['nota'] : null,
+                    'extras' => [], 'salsas' => [], 'sin' => [], 'combo_id' => $combo['id'], 'componentes' => $combo['componentes'],
+                ];
+                continue;
+            }
             $p = $platos[$c['platoId']] ?? null;
             if (!$p) throw new HttpError(400, 'Hay un plato que ya no está disponible');
             $v = null;
@@ -301,8 +322,13 @@ final class Pedidos
             $itemId = Db::insertar('pedido_items', [
                 'pedido_id' => $pedidoId, 'plato_id' => $it['plato_id'], 'variante_id' => $it['variante_id'],
                 'nombre' => $it['nombre'], 'emoji' => $it['emoji'], 'variante' => $it['variante'],
-                'precio_unitario' => $it['precio_unitario'], 'nota' => $it['nota'],
+                'precio_unitario' => $it['precio_unitario'], 'nota' => $it['nota'], 'combo_id' => $it['combo_id'] ?? null,
             ]);
+            // copia de lo que lleva el combo al momento del pedido (la cocina ve qué preparar aunque luego cambie el combo)
+            foreach ($it['componentes'] ?? [] as $c) {
+                Db::insertar('pedido_item_combo', ['item_id' => $itemId, 'plato_id' => $c['plato_id'], 'variante_id' => $c['variante_id'],
+                    'nombre' => $c['nombre'], 'variante' => $c['variante'], 'cantidad' => $c['cantidad']]);
+            }
             foreach ($it['extras'] as $e) {
                 Db::insertar('pedido_item_extras', ['item_id' => $itemId, 'extra_id' => $e['id'], 'nombre' => $e['nombre'], 'precio' => $e['precio']]);
             }
@@ -328,13 +354,14 @@ final class Pedidos
         if (!$pedidos) return [];
         $pid = array_map(fn($x) => (int) $x['id'], $pedidos);
         $items = Db::todos('SELECT * FROM pedido_items WHERE pedido_id IN (' . Db::marcas($pid) . ') ORDER BY id', $pid);
-        $extras = $salsas = $sin = [];
+        $extras = $salsas = $sin = $combo = [];
         if ($items) {
             $iid = array_map(fn($x) => (int) $x['id'], $items);
             $in = Db::marcas($iid);
             $extras = Db::todos("SELECT * FROM pedido_item_extras WHERE item_id IN ($in) ORDER BY id", $iid);
             $salsas = Db::todos("SELECT * FROM pedido_item_salsas WHERE item_id IN ($in)", $iid);
             $sin = Db::todos("SELECT * FROM pedido_item_sin WHERE item_id IN ($in)", $iid);
+            $combo = Db::todos("SELECT * FROM pedido_item_combo WHERE item_id IN ($in) ORDER BY id", $iid);
         }
         $porItem = function (array $filas): array {
             $r = [];
@@ -344,6 +371,7 @@ final class Pedidos
         $extras = $porItem($extras);
         $salsas = $porItem($salsas);
         $sin = $porItem($sin);
+        $combo = $porItem($combo);
         $itemsDe = [];
         foreach ($items as $i) {
             $id = (int) $i['id'];
@@ -356,7 +384,14 @@ final class Pedidos
                 ], $extras[$id] ?? []),
                 'salsas' => array_map(fn($s) => $s['salsa'], $salsas[$id] ?? []),
                 'sin' => array_map(fn($s) => $s['ingrediente'], $sin[$id] ?? []),
-            ];
+            ] + ($i['combo_id'] !== null ? [
+                // solo los combos llevan estas claves: los ítems de plato conservan su forma de siempre
+                'comboId' => (int) $i['combo_id'],
+                'componentes' => array_map(fn($c) => [
+                    'platoId' => self::intOrNull($c['plato_id']), 'varianteId' => self::intOrNull($c['variante_id']),
+                    'nombre' => $c['nombre'], 'variante' => $c['variante'], 'cantidad' => (int) $c['cantidad'],
+                ], $combo[$id] ?? []),
+            ] : []);
         }
         return array_map(fn($p) => Archivo::marcar([
             'id' => (int) $p['id'],
@@ -427,7 +462,11 @@ final class Pedidos
         $sin = Db::todos("SELECT * FROM pedido_item_sin WHERE item_id IN ($in)", $iid);
         $extras = Db::todos("SELECT pe.item_id, e.insumo_id, e.cantidad, e.unidad
             FROM pedido_item_extras pe JOIN extras e ON e.id = pe.extra_id WHERE pe.item_id IN ($in)", $iid);
-        $platoIds = array_values(array_unique(array_filter(array_map(fn($i) => self::intOrNull($i['plato_id']), $items))));
+        $componentes = Db::todos("SELECT * FROM pedido_item_combo WHERE item_id IN ($in)", $iid);
+        $platoIds = array_values(array_unique(array_filter([
+            ...array_map(fn($i) => self::intOrNull($i['plato_id']), $items),
+            ...array_map(fn($c) => self::intOrNull($c['plato_id']), $componentes),
+        ])));
         $platos = [];
         foreach (Menu::cargarPlatos(false, $platoIds) as $p) $platos[$p['id']] = $p;
         $insumos = Db::todos('SELECT id, nombre, unidad FROM insumos FOR UPDATE');
@@ -444,19 +483,29 @@ final class Pedidos
             $total[$ins['id']] = ($total[$ins['id']] ?? 0) + Unidades::cv($q, $u ?: $ins['unidad'], $ins['unidad']);
         };
 
+        // ingredientes de un plato (no quitados) × multiplicador del tamaño × veces
+        $dosis = function (?array $p, mixed $varianteId, ?string $variante, array $quitados, int $veces) use ($dec, $porId): void {
+            if (!$p) return;
+            $v = null;
+            foreach ($p['variantes'] as $x) if ($varianteId !== null && $x['id'] === (int) $varianteId) { $v = $x; break; }
+            if (!$v) foreach ($p['variantes'] as $x) if ($x['nombre'] === $variante) { $v = $x; break; }
+            $m = $v['multiplicador'] ?? 1;
+            foreach ($p['ingredientes'] as $ing) {
+                if (!isset($quitados[$ing['nombre']])) $dec($porId[$ing['insumoId']] ?? null, $ing['cantidad'] * $m * $veces, $ing['unidad']);
+            }
+        };
+
         foreach ($items as $it) {
             $itId = (int) $it['id'];
             $p = $it['plato_id'] !== null ? ($platos[(int) $it['plato_id']] ?? null) : null;
             if ($p) {
-                $v = null;
-                foreach ($p['variantes'] as $x) if ($it['variante_id'] !== null && $x['id'] === (int) $it['variante_id']) { $v = $x; break; }
-                if (!$v) foreach ($p['variantes'] as $x) if ($x['nombre'] === $it['variante']) { $v = $x; break; }
-                $m = $v['multiplicador'] ?? 1;
                 $quitados = [];
                 foreach ($sin as $s) if ((int) $s['item_id'] === $itId) $quitados[$s['ingrediente']] = true;
-                foreach ($p['ingredientes'] as $ing) {
-                    if (!isset($quitados[$ing['nombre']])) $dec($porId[$ing['insumoId']] ?? null, $ing['cantidad'] * $m, $ing['unidad']);
-                }
+                $dosis($p, $it['variante_id'], $it['variante'], $quitados, 1);
+            }
+            // un combo gasta lo de cada uno de sus platos × la cantidad que lleva
+            foreach ($componentes as $c) {
+                if ((int) $c['item_id'] === $itId) $dosis($platos[(int) $c['plato_id']] ?? null, $c['variante_id'], $c['variante'], [], (int) $c['cantidad']);
             }
             foreach ($salsas as $s) if ((int) $s['item_id'] === $itId) $dec($porNombre[$s['salsa']] ?? null, 15, 'g');
             foreach ($extras as $e) {

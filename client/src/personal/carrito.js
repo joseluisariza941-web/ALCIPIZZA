@@ -1,5 +1,5 @@
 // Lógica pura del pedido de la mesera: carrito, validación y cuerpo para la API.
-import { celularValido, normalizarCelular } from '../cliente/carrito.js';
+import { celularValido, normalizarCelular, itemDeCombo } from '../cliente/carrito.js';
 
 /**
  * @typedef {{ id:number, nombre:string, precio:number }} Variante
@@ -71,7 +71,7 @@ export function cuerpoPedido(cart, d) {
     }
   }
   if ((d.celular || '').trim()) body.celular = normalizarCelular(d.celular);
-  body.items = cart.map(c => ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras.map(e => e.id), salsas: c.salsas, sin: c.sin, nota: c.nota }));
+  body.items = cart.map(c => c.comboId ? { comboId: c.comboId, nota: c.nota || '' } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras.map(e => e.id), salsas: c.salsas, sin: c.sin, nota: c.nota }));
   return body;
 }
 
@@ -81,6 +81,7 @@ export function cuerpoPedido(cart, d) {
  */
 export function carritoDesdePedido(pedido, menu) {
   return pedido.items.map(it => {
+    if (it.comboId) return { ...itemDeCombo({ id: it.comboId, nombre: it.nombre, precio: it.precioUnitario || 0, componentes: it.componentes }), nota: it.nota || '' };
     const plato = menu.find(p => p.id === it.platoId);
     const v = plato?.variantes.find(x => x.nombre === it.variante);
     const extras = (it.extras || []).map(({ id, nombre, precio }) => ({ id, nombre, precio }));
