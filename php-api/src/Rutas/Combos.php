@@ -95,12 +95,15 @@ final class Combos
 
         // Multimedia de un combo o promoción, desde el mismo origen (la CSP no deja cargar video desde data:).
         $r->get('/api/public/medios/:tipo/:id', function (Request $req, array $params) {
-            $tabla = match ($params['tipo'] ?? '') {
+            $cols = match ($params['tipo'] ?? '') {
                 'combo' => 'combos', 'promocion' => 'promociones',
+                'plato' => 'platos',
                 default => throw new HttpError(404, 'Archivo no encontrado'),
             };
             $id = P::id($params);
-            $f = Db::uno("SELECT media_url, media_version FROM $tabla WHERE id = ? AND eliminado_en IS NULL AND media_url IS NOT NULL", [$id]);
+            $f = $cols === 'platos'
+                ? Db::uno("SELECT imagen_url AS media_url, imagen_version AS media_version FROM platos WHERE id = ? AND eliminado_en IS NULL AND LEFT(imagen_url, 5) = 'data:'", [$id])
+                : Db::uno("SELECT media_url, media_version FROM $cols WHERE id = ? AND eliminado_en IS NULL AND media_url IS NOT NULL", [$id]);
             if (!$f) throw new HttpError(404, 'Archivo no encontrado');
             return Medios::servir($req, $f['media_url'], (int) $f['media_version']);
         });

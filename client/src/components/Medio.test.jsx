@@ -17,4 +17,8 @@ describe('Medio', () => {
     expect(container.querySelector('img')).toBeTruthy();
     expect(container.querySelector('video')).toBeNull();
   });
+  it('usa el tipo cuando la dirección corta no dice qué es (plato con video)', () => {
+    const { container } = render(<Medio src="/api/public/medios/plato/3?v=1" tipo="video" alt="Pizza" />);
+    expect(container.querySelector('video')).toBeTruthy();
+  });
 });

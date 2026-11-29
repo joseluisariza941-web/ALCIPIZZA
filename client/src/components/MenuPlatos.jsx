@@ -21,7 +21,7 @@ export default function MenuPlatos({ platos, onElegir }) {
           const b = esBebida(p.categoria);
           return (
             <div className="card" key={p.id}>
-              {p.imagenUrl ? <Medio className="pim" src={p.imagenUrl} alt={p.nombre} /> : <div className="em">{p.emoji}</div>}
+              {p.imagenUrl ? <Medio className="pim" src={p.imagenUrl} tipo={p.imagenTipo} alt={p.nombre} /> : <div className="em">{p.emoji}</div>}
               <h3>{p.nombre}</h3>
               {p.promocion && <span className="bd on">{p.promocion.nombre}</span>}
               <div className="pills">{p.variantes.map(v => (

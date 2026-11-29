@@ -23,7 +23,7 @@ export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar }) {
   return (
     <Modal>
       <div className="card" style={{ maxWidth: 440, width: '92%', maxHeight: '92vh', overflow: 'auto' }}>
-        {p.imagenUrl && <Medio className="pim" style={{ height: 200 }} src={p.imagenUrl} alt={p.nombre} />}
+        {p.imagenUrl && <Medio className="pim" style={{ height: 200 }} src={p.imagenUrl} tipo={p.imagenTipo} alt={p.nombre} />}
         <h2>{p.emoji} {p.nombre}</h2>
         <label>Tamaño / tipo</label>
         <div className="row">

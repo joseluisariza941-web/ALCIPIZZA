@@ -20,7 +20,7 @@ function Platos({ platos, onEditar, onBorrar, onRestaurado }) {
             {platos.map(p => (
               <tr key={p.id}>
                 <td>
-                  {p.imagenUrl ? <Medio className="pim2" style={{ width: 44, height: 44, verticalAlign: 'middle' }} src={p.imagenUrl} alt="" /> : p.emoji}{' '}
+                  {p.imagenUrl ? <Medio className="pim2" style={{ width: 44, height: 44, verticalAlign: 'middle' }} src={p.imagenUrl} tipo={p.imagenTipo} alt="" /> : p.emoji}{' '}
                   <b>{p.nombre}</b> <span className="bd">{p.categoria}</span>
                   {p.activo === false && <> <span className="bd">Inactivo</span></>}
                   <div className="pills">{(p.variantes ?? []).map(v => <span key={v.id ?? v.nombre} className="pl">{v.nombre} {money(v.precio)}</span>)}</div>

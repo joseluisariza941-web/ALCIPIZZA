@@ -113,7 +113,8 @@ describe('Foto, GIF o video del plato', () => {
       const img = `data:${mime};base64,` + b64(6 * MB);
       const r = await crear(img);
       expect(r.status).toBe(201);
-      expect((await admin.get('/api/admin/platos')).body.find(p => p.id === r.body.id).imagenUrl).toBe(img);
+      expect((await admin.get('/api/admin/platos')).body.find(p => p.id === r.body.id).imagenUrl).toBe(`/api/public/medios/plato/${r.body.id}?v=1`);
+      expect((await db('platos').where({ id: r.body.id }).first()).imagen_url).toBe(img);
       expect((await send(admin, 'put', `/api/admin/platos/${r.body.id}`, { ...plato(img), nombre: 'Editado' })).status).toBe(200);
     }
   }, 120000);

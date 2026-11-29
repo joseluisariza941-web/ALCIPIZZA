@@ -13,8 +13,10 @@ final class Menu
     /** Platos con todo su detalle (filas internas: incluyen insumoId, multiplicador, unidadInsumo…). */
     public static function cargarPlatos(bool $soloActivos = false, ?array $ids = null, bool $soloEliminados = false): array
     {
-        $sql = 'SELECT p.id, p.nombre, p.emoji, p.imagen_url, p.activo, p.orden, p.eliminado_en, c.nombre AS categoria
-            FROM platos p JOIN categorias c ON c.id = p.categoria_id WHERE 1=1';
+        $sql = "SELECT p.id, p.nombre, p.emoji, p.imagen_version, p.activo,
+            CASE WHEN LEFT(p.imagen_url, 5) = 'data:' THEN NULL ELSE p.imagen_url END AS imagen_url,
+            CASE WHEN LEFT(p.imagen_url, 5) = 'data:' THEN SUBSTRING_INDEX(SUBSTRING(p.imagen_url, 6, 40), ';', 1) END AS imagen_mime, p.orden, p.eliminado_en, c.nombre AS categoria
+            FROM platos p JOIN categorias c ON c.id = p.categoria_id WHERE 1=1";
         $p = [];
         $sql .= $soloEliminados ? ' AND p.eliminado_en IS NOT NULL' : ' AND p.eliminado_en IS NULL';
         if ($soloActivos) $sql .= ' AND p.activo = 1';
@@ -41,8 +43,12 @@ final class Menu
         $de = fn(array $filas, int $id) => array_values(array_filter($filas, fn($f) => (int) $f['plato_id'] === $id));
         return array_map(function ($p) use ($variantes, $ingredientes, $salsas, $extras, $de) {
             $id = (int) $p['id'];
+            // Una foto, GIF o video guardado como data URL no viaja en el listado: se pide aparte por su ruta corta.
+            $subida = $p['imagen_mime'] !== null && Medios::tipoDeMime($p['imagen_mime']) !== null;
             return [
-                'id' => $id, 'nombre' => $p['nombre'], 'emoji' => $p['emoji'], 'imagen_url' => $p['imagen_url'],
+                'id' => $id, 'nombre' => $p['nombre'], 'emoji' => $p['emoji'],
+                'imagen_url' => $subida ? Medios::url('plato', $id, $p['imagen_version']) : $p['imagen_url'],
+                'imagen_tipo' => $subida ? Medios::tipoDeMime($p['imagen_mime']) : null,
                 'activo' => (bool) (int) $p['activo'], 'orden' => (int) $p['orden'], 'categoria' => $p['categoria'],
                 'eliminado_en' => $p['eliminado_en'],
                 'variantes' => array_map(fn($v) => [
@@ -95,7 +101,7 @@ final class Menu
             return $v['precio'] - Promociones::descuentoDe($mejor, $fv, $v['precio']);
         };
         return [
-            'id' => $p['id'], 'nombre' => $p['nombre'], 'emoji' => $p['emoji'] ?? null, 'imagenUrl' => $p['imagen_url'] ?: null,
+            'id' => $p['id'], 'nombre' => $p['nombre'], 'emoji' => $p['emoji'] ?? null, 'imagenUrl' => $p['imagen_url'] ?: null, 'imagenTipo' => $p['imagen_tipo'],
             'categoria' => $p['categoria'],
             'promocion' => $mejor ? ['id' => $mejor['id'], 'nombre' => $mejor['nombre'], 'etiqueta' => $mejor['etiqueta']] : null,
             'variantes' => array_map(fn($v) => ['id' => $v['id'], 'nombre' => $v['nombre'], 'precio' => $v['precio'], 'precioPromo' => $precioPromo($v)], $p['variantes']),
@@ -109,7 +115,7 @@ final class Menu
     public static function admin(array $p): array
     {
         $r = [
-            'id' => $p['id'], 'nombre' => $p['nombre'], 'emoji' => $p['emoji'] ?? null, 'imagenUrl' => $p['imagen_url'] ?: null,
+            'id' => $p['id'], 'nombre' => $p['nombre'], 'emoji' => $p['emoji'] ?? null, 'imagenUrl' => $p['imagen_url'] ?: null, 'imagenTipo' => $p['imagen_tipo'],
             'categoria' => $p['categoria'], 'activo' => $p['activo'], 'orden' => $p['orden'],
             'variantes' => $p['variantes'],
             'ingredientes' => array_map(fn($i) => [

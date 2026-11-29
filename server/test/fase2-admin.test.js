@@ -166,15 +166,84 @@ describe('Fase 2 · platos', () => {
     expect(menu.find(p => p.nombre === 'Burrito').categoria).toBe('Mexicana');
   });
 
-  it('guarda una foto grande como data URL (ya no hay límite de 500 caracteres)', async () => {
+  it('guarda una foto grande como data URL y la devuelve por su ruta corta', async () => {
     const grande = 'data:image/jpeg;base64,' + 'A'.repeat(600_000);
     const res = await send(admin, 'post', '/api/admin/platos', {
       nombre: 'Con foto grande', emoji: '📷', categoria: 'Mexicana', activo: true, imagenUrl: grande,
       variantes: [{ nombre: 'Única', precio: 1000, multiplicador: 1 }],
     }).expect(201);
-    expect(res.body.imagenUrl).toBe(grande);
-    expect((await admin.get('/api/admin/platos')).body.find(p => p.id === res.body.id).imagenUrl).toBe(grande);
+    expect(res.body.imagenUrl).toBe(`/api/public/medios/plato/${res.body.id}?v=1`);
+    expect(res.body.imagenTipo).toBe('imagen');
+    expect((await db('platos').where({ id: res.body.id }).first()).imagen_url).toBe(grande);
+    expect((await admin.get('/api/admin/platos')).body.find(p => p.id === res.body.id).imagenUrl).toBe(res.body.imagenUrl);
     await send(admin, 'delete', `/api/admin/platos/${res.body.id}`).expect(200);
+  });
+
+  describe('multimedia del plato por URL corta', () => {
+    const png = 'data:image/png;base64,' + Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]).toString('base64');
+    const mp4 = 'data:video/mp4;base64,' + Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 1, 2, 3, 4, 5, 6]).toString('base64');
+    const cuerpo = img => ({ nombre: 'Plato medio', emoji: '📷', categoria: 'Mexicana', activo: true, imagenUrl: img,
+      variantes: [{ nombre: 'Única', precio: 1000, multiplicador: 1 }] });
+    let p;
+    afterAll(async () => { if (p) await send(admin, 'delete', `/api/admin/platos/${p.id}`); });
+
+    it('el menú público y el de la mesera traen la ruta corta y el tipo, sin los datos', async () => {
+      p = (await send(admin, 'post', '/api/admin/platos', cuerpo(mp4)).expect(201)).body;
+      expect(p.imagenTipo).toBe('video');
+      for (const ruta of ['/api/menu', '/api/public/menu']) {
+        const r = await request(app).get(ruta);
+        if (r.status !== 200) continue;
+        const f = r.body.find(x => x.id === p.id);
+        expect(f).toMatchObject({ imagenUrl: p.imagenUrl, imagenTipo: 'video' });
+        expect(JSON.stringify(r.body)).not.toContain('base64');
+      }
+      const menu = (await request(app).get('/api/menu').expect(200)).body.find(x => x.id === p.id);
+      expect(menu.imagenUrl).toMatch(/^\/api\/public\/medios\/plato\/\d+\?v=\d+$/);
+    });
+
+    it('sirve los bytes con su tipo, ETag y rangos', async () => {
+      const bytes = Buffer.from(mp4.split(',')[1], 'base64');
+      const r = await request(app).get(p.imagenUrl).buffer(true).expect(200);
+      expect(r.headers['content-type']).toContain('video/mp4');
+      expect(Buffer.from(r.body).equals(bytes)).toBe(true);
+      await request(app).get(p.imagenUrl).set('If-None-Match', r.headers.etag).expect(304);
+      const parcial = await request(app).get(p.imagenUrl).set('Range', 'bytes=0-3').buffer(true).expect(206);
+      expect(parcial.headers['content-range']).toBe(`bytes 0-3/${bytes.length}`);
+    });
+
+    it('guardar con la ruta corta (sin cambiar la foto) conserva lo guardado y la versión', async () => {
+      const antes = await db('platos').where({ id: p.id }).first();
+      const r = await send(admin, 'put', `/api/admin/platos/${p.id}`, { ...cuerpo(p.imagenUrl), nombre: 'Plato medio 2' }).expect(200);
+      expect(r.body.imagenUrl).toBe(p.imagenUrl);
+      const despues = await db('platos').where({ id: p.id }).first();
+      expect(despues.imagen_url).toBe(mp4);
+      expect(despues.imagen_version).toBe(antes.imagen_version);
+    });
+
+    it('reemplazar la foto cambia la versión y quitarla borra el medio', async () => {
+      const r = await send(admin, 'put', `/api/admin/platos/${p.id}`, cuerpo(png)).expect(200);
+      expect(r.body.imagenTipo).toBe('imagen');
+      expect(r.body.imagenUrl).not.toBe(p.imagenUrl);
+      const nueva = await request(app).get(r.body.imagenUrl).buffer(true).expect(200);
+      expect(nueva.headers['content-type']).toContain('image/png');
+      const sin = await send(admin, 'put', `/api/admin/platos/${p.id}`, cuerpo('')).expect(200);
+      expect(sin.body).toMatchObject({ imagenUrl: null, imagenTipo: null });
+      await request(app).get(r.body.imagenUrl).expect(404);
+    });
+
+    it('las direcciones http se dejan tal cual y la ruta de otro plato se rechaza', async () => {
+      const r = await send(admin, 'put', `/api/admin/platos/${p.id}`, cuerpo('https://ejemplo.com/a.jpg')).expect(200);
+      expect(r.body).toMatchObject({ imagenUrl: 'https://ejemplo.com/a.jpg', imagenTipo: null });
+      await send(admin, 'put', `/api/admin/platos/${p.id}`, cuerpo(`/api/public/medios/plato/${p.id + 999}?v=1`)).expect(400);
+    });
+
+    it('no sirve platos archivados ni inexistentes', async () => {
+      await send(admin, 'put', `/api/admin/platos/${p.id}`, cuerpo(png)).expect(200);
+      await send(admin, 'delete', `/api/admin/platos/${p.id}`).expect(200);
+      await request(app).get(`/api/public/medios/plato/${p.id}`).expect(404);
+      await send(admin, 'post', `/api/admin/platos/${p.id}/restaurar`).expect(200);
+      await request(app).get(`/api/public/medios/plato/${p.id}`).expect(200);
+    });
   });
 
   it('valida el plato', async () => {    await send(admin, 'post', '/api/admin/platos', { nombre: 'Sin variantes', categoria: 'X', variantes: [] }).expect(400);

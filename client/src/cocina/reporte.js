@@ -28,7 +28,7 @@ export function estrellas(porPlato, platos) {
       .sort((a, b) => b.cantidad - a.cantidad)[0];
     if (!r) return null;
     const p = platos.find(x => x.nombre === r.nombre);
-    return { ...r, emoji: p?.emoji || '🍽️', imagenUrl: p?.imagenUrl || '' };
+    return { ...r, emoji: p?.emoji || '🍽️', imagenUrl: p?.imagenUrl || '', imagenTipo: p?.imagenTipo || null };
   };
   return { plato: una(false), bebida: una(true) };
 }

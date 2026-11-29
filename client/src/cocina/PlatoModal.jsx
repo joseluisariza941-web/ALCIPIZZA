@@ -13,6 +13,8 @@ import { aviso, exito, toastError } from './toast.js';
  */
 export default function PlatoModal({ plato, platos, extras, insumos, onCerrar, onGuardado }) {
   const [f, setF] = useState(() => platoAForm(plato));
+  // Tipo de la foto guardada (video, gif o imagen): su ruta corta no dice qué es. Al subir otra se deduce del archivo.
+  const [tipo, setTipo] = useState(plato?.imagenTipo || null);
   const beb = isBebida(f.categoria);
   const set = (k, v) => setF(s => ({ ...s, [k]: v }));
   const fila = (k, i, campo, v) => setF(s => ({ ...s, [k]: s[k].map((r, j) => (j === i ? { ...r, [campo]: v } : r)) }));
@@ -24,7 +26,7 @@ export default function PlatoModal({ plato, platos, extras, insumos, onCerrar, o
   async function foto(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    try { set('imagenUrl', await leerMedio(file)); } catch (err) { toastError(err); }
+    try { set('imagenUrl', await leerMedio(file)); setTipo(null); } catch (err) { toastError(err); }
   }
 
   async function guardar() {
@@ -101,7 +103,7 @@ export default function PlatoModal({ plato, platos, extras, insumos, onCerrar, o
 
         <label>Foto del plato o bebida <small>(se ve en el menú; también GIF o video mp4/webm de hasta 8 MB)</small></label>
         <div className="r" style={{ justifyContent: 'flex-start', gap: '1rem' }}>
-          <div id="pvw">{f.imagenUrl ? <Medio className="pim2" src={f.imagenUrl} alt="" /> : <span className="sm">Sin foto</span>}</div>
+          <div id="pvw">{f.imagenUrl ? <Medio className="pim2" src={f.imagenUrl} tipo={tipo} alt="" /> : <span className="sm">Sin foto</span>}</div>
           <div>
             <input type="file" accept="image/*,video/mp4,video/webm" aria-label="Foto del plato o bebida" onChange={foto} />
             <button className="btn s y" style={{ marginTop: '.4rem' }} onClick={() => set('imagenUrl', '')}>Quitar foto</button>

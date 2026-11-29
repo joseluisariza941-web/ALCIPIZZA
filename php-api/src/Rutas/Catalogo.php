@@ -113,8 +113,17 @@ final class Catalogo
     {
         $fila = [
             'categoria_id' => self::categoriaId($b['categoria']), 'nombre' => $b['nombre'], 'emoji' => self::oNull($b['emoji'] ?? null),
-            'imagen_url' => self::oNull($b['imagenUrl'] ?? null), 'activo' => (int) $b['activo'],
+            'activo' => (int) $b['activo'],
         ];
+        $nuevaImg = self::oNull($b['imagenUrl'] ?? null);
+        // Si llega la ruta corta del mismo plato (la foto no se tocó), se conserva lo guardado.
+        $conserva = $id && $nuevaImg !== null && preg_match('#^/api/public/medios/plato/(\d+)(\?.*)?$#', $nuevaImg, $m) && (int) $m[1] === $id;
+        if ($nuevaImg !== null && !$conserva && preg_match('#^/api/public/medios/plato/\d+#', $nuevaImg)) throw new HttpError(400, 'Imagen no válida');
+        if (!$conserva) {
+            $actual = $id ? Db::valor('SELECT imagen_url FROM platos WHERE id = ?', [$id]) : null;
+            $fila['imagen_url'] = $nuevaImg;
+            if ($nuevaImg !== $actual) $fila['imagen_version'] = ((int) ($id ? Db::valor('SELECT imagen_version FROM platos WHERE id = ?', [$id]) : 0)) + 1;
+        }
         if (array_key_exists('orden', $b)) $fila['orden'] = $b['orden'];
         if ($id) {
             Db::actualizar('platos', $fila, 'id = ?', [$id]);

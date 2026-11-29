@@ -23,6 +23,10 @@ describe('estrellas', () => {
     expect(e.plato).toMatchObject({ nombre: 'Pizza', cantidad: 3, emoji: '🍕' });
     expect(e.bebida).toMatchObject({ nombre: 'Gaseosa', cantidad: 1 });
   });
+  it('conserva el tipo de la multimedia del plato estrella', () => {
+    const conVideo = platos.map(p => (p.nombre === 'Pizza' ? { ...p, imagenUrl: '/api/public/medios/plato/1?v=2', imagenTipo: 'video' } : p));
+    expect(estrellas(rep.porPlato, conVideo).plato).toMatchObject({ imagenUrl: '/api/public/medios/plato/1?v=2', imagenTipo: 'video' });
+  });
   it('sin ventas no hay estrellas', () => {
     expect(estrellas([], platos)).toEqual({ plato: null, bebida: null });
   });

@@ -27,7 +27,7 @@ Promocion = { id, nombre, tipo: 'porcentaje'|'monto', alcance: 'plato'|'categori
               inicio, fin /* 'AAAA-MM-DD' */, dias: number[]|null /* 0 lunes..6 domingo; null = todos */,
               horaDesde, horaHasta /* 'HH:MM' o null; si horaDesde > horaHasta cruza la medianoche */,
               activa, vigente /* calculado ahora, hora de Bogota */, etiqueta /* '10% de descuento', '$2.000 de descuento', '5% de descuento desde $50.000' */ }
-Plato     = { id, nombre, emoji, imagenUrl, categoria, promocion: {id, nombre, etiqueta}|null, variantes: Variante[],
+Plato     = { id, nombre, emoji, imagenUrl, imagenTipo, categoria, promocion: {id, nombre, etiqueta}|null, variantes: Variante[],
               ingredientes: string[], salsas: string[], extras: Extra[] }
 ItemPedido= { id, platoId, varianteId: number|null, nombre, emoji, variante, precioUnitario, nota,
               extras: {id, nombre, precio}[], salsas: string[], sin: string[] }
@@ -128,11 +128,11 @@ Descuento de inventario (igual que `descontar()` en la app original): por cada �
 | Bitácora | `GET /api/bitacora?limit=200&archivados=` (1..1000) → `[{ id, fecha, usuario, nombre, accion, ip, archivadoEn? }]` más recientes primero (cocina y dev). Por defecto oculta lo archivado por "Reiniciar reportes"; `archivados=incluir\|solo` lo controla. El cliente web aparece como `usuario: 'cliente'`. |
 
 ```ts
-PlatoAdmin = { id, nombre, emoji, imagenUrl, categoria, activo, orden,
+PlatoAdmin = { id, nombre, emoji, imagenUrl, imagenTipo, categoria, activo, orden,
                variantes: {id, nombre, precio, multiplicador}[],
                ingredientes: {insumoId, nombre, cantidad, unidad|null, unidadInsumo}[],
                salsas: {insumoId, nombre}[], extras: {id, nombre, precio, grupo}[] }
-// `unidad` NULL = misma unidad del insumo (`unidadInsumo`); `imagenUrl` admite una dirección http(s) o una data URL de foto (PNG, JPG, WEBP), GIF o video corto (MP4, WebM) de hasta 8 MB (≈ 11,2 millones de caracteres); si pasa de 8 MB → `400 "El archivo es demasiado grande (máximo 8 MB)"`, y si la solicitud completa pasa de 12 MB → `413`; un formato distinto → `400 "Formato no válido"`.
+// `unidad` NULL = misma unidad del insumo (`unidadInsumo`); `imagenUrl` admite una dirección http(s) o una data URL de foto (PNG, JPG, WEBP), GIF o video corto (MP4, WebM) de hasta 8 MB (≈ 11,2 millones de caracteres); al leer, una data URL se devuelve como ruta corta `/api/public/medios/plato/{id}?v=N` (con `imagenTipo`: `imagen`, `gif` o `video`), y si se guarda esa misma ruta del plato la imagen no cambia; si pasa de 8 MB → `400 "El archivo es demasiado grande (máximo 8 MB)"`, y si la solicitud completa pasa de 12 MB → `413`; un formato distinto → `400 "Formato no válido"`.
 // Cuerpo de POST/PUT (PUT reemplaza todo el plato):
 PlatoBody  = { nombre, emoji?, imagenUrl?, categoria /* se crea si no existe */, activo? = true, orden?,
                variantes: {id? /* para conservarla */, nombre, precio, multiplicador? = 1}[] /* ≥ 1 */,
@@ -159,7 +159,7 @@ Las unidades básicas son fijas: `und` (conteo), `g`, `kg`, `lb` (masa), `L` (Li
 
 - Interruptores globales (`PUT /api/config`, booleanos opcionales, por defecto `true`): `promocionesActivas` apaga las promociones, los combos y el carrusel; `combosActivos` apaga solo los combos. Se leen en `GET /api/public/config`.
 - `GET /api/public/combos` → `Combo[]` activos y vigentes (vacío si promociones o combos están apagados). `GET /api/public/carrusel` → `{ activo, items: [{ tipo: "combo"|"promocion", id, nombre, descripcion, mediaUrl, mediaTipo, precio, etiqueta, platoId, fechaLimite }] }` (`activo: false` e `items: []` con promociones apagadas); el cliente lo rota cada 30 s.
-- `GET /api/public/medios/{combo|promocion}/{id}?v=N` sirve la multimedia binaria (ETag/`304`, `Range`/`206`, caché pública); `v` cambia cuando se reemplaza o quita.
+- `GET /api/public/medios/{combo|promocion|plato}/{id}?v=N` sirve la multimedia binaria (ETag/`304`, `Range`/`206`, caché pública); `v` cambia cuando se reemplaza o quita.
 - Las promociones aceptan `media` (data URL, `null` para quitarla) y exponen `mediaUrl`/`mediaTipo`. La `fecha límite` de promociones es su `fin`; la de combos es `fechaLimite`: pasada (fecha de Bogotá) dejan de vigentes solas, sin tareas programadas.
 - Un combo se pide con `items: [{ comboId, nota? }]` en `POST /api/pedidos` (y mesera). El servidor toma precio y componentes del combo vigente (no confía en montos del cliente) y guarda una copia en el pedido: el `ItemPedido` trae `comboId` y `componentes: [{ nombre, variante, cantidad }]`. El inventario descuenta los componentes y los reportes cuentan el combo por su nombre. Combo apagado, vencido o eliminado → `400`.
 

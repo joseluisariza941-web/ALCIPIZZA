@@ -140,6 +140,22 @@ describe('Comidas: platos y bebidas', () => {
   });
 });
 
+describe('Comidas: foto guardada con ruta corta', () => {
+  it('muestra la vista previa como video y al guardar reenvía la misma ruta', async () => {
+    const ruta = '/api/public/medios/plato/1?v=3';
+    const f = mockApi({
+      ...base, 'GET /api/admin/platos': platos.map(p => (p.id === 1 ? { ...p, imagenUrl: ruta, imagenTipo: 'video' } : p)),
+      'PUT /api/admin/platos/1': b => ({ id: 1, ...b }),
+    });
+    renderWith(<Comidas />);
+    const fila = (await screen.findByText('Pizza', { selector: 'b' })).closest('tr');
+    await userEvent.click(within(fila).getByRole('button', { name: 'Editar' }));
+    expect(document.querySelector('#pvw video')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(cuerpo(f, 'PUT', '/api/admin/platos/1').imagenUrl).toBe(ruta);
+  });
+});
+
 describe('Comidas: extras', () => {
   const abrirExtras = async () => {
     renderWith(<Comidas />);
