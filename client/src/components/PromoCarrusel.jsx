@@ -44,7 +44,7 @@ export default function PromoCarrusel({ onElegir, compacto = false }) {
   return (
     <div className={'pcar' + (compacto ? ' compacto' : '')} role="region" aria-label="Promociones">
       <button type="button" className="pcar-s" onClick={() => onElegir(it)} aria-label={`Pedir ${it.nombre}`}>
-        <Media key={`${it.tipo}-${it.id}`} url={it.mediaUrl} tipo={it.mediaTipo} alt={it.nombre} className="pcar-m" />
+        <Medio key={`${it.tipo}-${it.id}`} src={it.mediaUrl} tipo={it.mediaTipo} alt={it.nombre} className="pcar-m" />
         <span className="pcar-t">
           <b>{it.nombre}</b>
           <small>{it.etiqueta}{it.precio != null && <> · {pesos(it.precio)}</>}</small>
