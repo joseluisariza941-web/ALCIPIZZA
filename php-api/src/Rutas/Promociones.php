@@ -31,23 +31,24 @@ final class Promociones
             return Estadisticas::promociones($req->query);
         });
 
-        // Borra las estadísticas de promociones y combos sin tocar las promociones ni los combos configurados.
+        // Borrado real de las estadísticas de promociones y combos, sin fecha de corte. No toca las promociones ni los
+        // combos configurados ni el total cobrado de los pedidos (subtotal, total y facturas quedan igual).
         $r->post('/api/admin/promociones/reiniciar', function (Request $req) {
             Auth::rol($req, 'cocina');
             if (($req->datos()['confirmar'] ?? null) !== 'BORRAR') V::fallo('Escribe BORRAR para confirmar', 'confirmar');
             $n = Db::tx(function () {
-                // Se borra el vínculo pedido ↔ promoción. El descuento ya aplicado (descuento_promo) se conserva: forma parte
-                // del total cobrado y de las facturas. Las ventas de combos son ítems del pedido (ingresos reales), así que no
-                // se borran: el panel las deja de contar con la fecha del reinicio.
-                $pedidos = Db::ejecutar('UPDATE pedidos SET promocion_id = NULL, promocion_nombre = NULL
-                    WHERE promocion_id IS NOT NULL OR promocion_nombre IS NOT NULL');
-                $ahora = json_encode(Fmt::sql(Horario::ahora()));
-                Db::ejecutar('INSERT INTO config (clave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)',
-                    [Estadisticas::CLAVE_REINICIO_PROMOS, $ahora]);
-                return $pedidos;
+                // Promociones: se borra el vínculo y el descuento de promoción de cada pedido.
+                $pedidos = Db::ejecutar('UPDATE pedidos SET promocion_id = NULL, promocion_nombre = NULL, descuento_promo = 0
+                    WHERE promocion_id IS NOT NULL OR promocion_nombre IS NOT NULL OR descuento_promo <> 0');
+                // Combos: se borra el registro de venta del combo (vínculo y copia de componentes). La línea sigue en la
+                // factura con su nombre y precio, como un ítem más.
+                $combos = Db::ejecutar('UPDATE pedido_items SET combo_id = NULL WHERE combo_id IS NOT NULL');
+                Db::ejecutar('DELETE FROM pedido_item_combo');
+                Db::ejecutar('DELETE FROM config WHERE clave = ?', ['promos_reinicio']); // ya no hay fecha de corte
+                return ['pedidos' => $pedidos, 'combos' => $combos];
             });
             Bitacora::registrar($req, 'Reinició las estadísticas de promociones y combos');
-            return ['ok' => true, 'pedidos' => $n];
+            return ['ok' => true, ...$n];
         });
 
         $r->get('/api/promociones', function (Request $req) {

@@ -62,6 +62,7 @@ final class Menu
                     'id' => (int) $v['id'], 'nombre' => $v['nombre'], 'precio' => Fmt::num($v['precio']),
                     'multiplicador' => Fmt::num($v['multiplicador']),
                     'insumoId' => isset($v['insumo_id']) ? (int) $v['insumo_id'] : null,
+                    'pizzaTamanoId' => isset($v['pizza_tamano_id']) ? (int) $v['pizza_tamano_id'] : null,
                 ], $de($variantes, $id)),
                 'ingredientes' => array_map(fn($i) => [
                     'insumoId' => (int) $i['insumo_id'], 'nombre' => $i['nombre'], 'cantidad' => Fmt::num($i['cantidad']),
@@ -107,13 +108,15 @@ final class Menu
             $fv[0] = ['plato_id' => $mejor['alcance'] === 'plato' ? $mejor['platoId'] : null, 'categoria' => $mejor['categoria']] + ['precio_unitario' => $v['precio']];
             return $v['precio'] - Promociones::descuentoDe($mejor, $fv, $v['precio']);
         };
+        $pizza = Pizzas::esCategoria($p['categoria']);
         return [
             'id' => $p['id'], 'nombre' => $p['nombre'], 'emoji' => $p['emoji'] ?? null, 'imagenUrl' => $p['imagen_url'] ?: null, 'imagenTipo' => $p['imagen_tipo'],
-            'categoria' => $p['categoria'], 'tipoBebida' => $p['tipoBebida'],
+            'categoria' => $p['categoria'], 'tipoBebida' => $p['tipoBebida'], 'esPizza' => $pizza,
             'promocion' => $mejor ? ['id' => $mejor['id'], 'nombre' => $mejor['nombre'], 'etiqueta' => $mejor['etiqueta']] : null,
-            'variantes' => array_map(fn($v) => ['id' => $v['id'], 'nombre' => $v['nombre'], 'precio' => $v['precio'], 'precioPromo' => $precioPromo($v)], $p['variantes']),
+            'variantes' => array_map(fn($v) => ['id' => $v['id'], 'nombre' => $v['nombre'], 'precio' => $v['precio'], 'precioPromo' => $precioPromo($v),
+                'pizzaTamanoId' => $v['pizzaTamanoId'] ?? null], $p['variantes']),
             'ingredientes' => array_map(fn($i) => $i['nombre'], $p['ingredientes']),
-            'salsas' => array_map(fn($s) => $s['nombre'], $p['salsas']),
+            'salsas' => $pizza ? [] : array_map(fn($s) => $s['nombre'], $p['salsas']), // las pizzas no llevan salsas
             'extras' => array_map([self::class, 'extraCorto'], $p['extras']),
         ];
     }

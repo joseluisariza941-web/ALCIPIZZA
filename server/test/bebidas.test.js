@@ -173,7 +173,7 @@ describe('Bebidas a la venta', () => {
     const raro = cuerpo();
     raro.variantes[0].insumoId = comun.id;
     await send(admin, 'post', '/api/admin/platos', raro).expect(400); // no es una bebida
-    const noBebida = { nombre: 'T6 Plato normal', categoria: 'Pizzas', activo: false, variantes: [{ nombre: 'U', precio: 1, insumoId: ins237.id }], ingredientes: [], salsas: [], extras: [] };
+    const noBebida = { nombre: 'T6 Plato normal', categoria: 'Hamburguesas', activo: false, variantes: [{ nombre: 'U', precio: 1, insumoId: ins237.id }], ingredientes: [], salsas: [], extras: [] };
     await send(admin, 'post', '/api/admin/platos', noBebida).expect(400); // insumoId en variante solo para bebidas
   });
 

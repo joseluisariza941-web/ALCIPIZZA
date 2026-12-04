@@ -25,24 +25,10 @@ final class Estadisticas
         return [$sql, $p];
     }
 
-    /** Clave de config con el instante (hora de Bogotá) del último "Reiniciar promociones". */
-    public const CLAVE_REINICIO_PROMOS = 'promos_reinicio';
-
-    /** Instante del último reinicio de promociones y combos (texto para comparar con DATETIME), o null si nunca. */
-    public static function reinicioPromos(): ?string
-    {
-        $v = Db::valor('SELECT valor FROM config WHERE clave = ?', [self::CLAVE_REINICIO_PROMOS]);
-        $d = is_string($v) ? json_decode($v, true) : null;
-        return is_string($d) && $d !== '' ? $d : null;
-    }
-
     /** Promociones y combos vendidos, ingresos por cada uno y combo estrella (pedidos no cancelados). */
     public static function promociones(array $query): array
     {
         [$r, $pr] = self::rango($query, 'p.creado_en');
-        // "Reiniciar promociones" deja el panel en cero: solo cuentan los pedidos hechos después del reinicio.
-        $desde = self::reinicioPromos();
-        if ($desde !== null) { $r .= ' AND p.creado_en >= ?'; $pr[] = $desde; }
         $base = "p.estado <> 'cancelado'$r";
 
         $tot = Db::uno("SELECT COUNT(*) AS pedidos, COALESCE(SUM(p.total),0) AS ventas,

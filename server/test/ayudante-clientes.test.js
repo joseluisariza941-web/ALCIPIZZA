@@ -149,8 +149,13 @@ describe('Reiniciar puntos y promociones', () => {
     }).expect(201)).body;
     const p = (await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 4', items: [item()] }).expect(201)).body.pedido;
     expect((await db('pedidos').where({ id: p.id }).first()).promocion_id).toBe(promo.id);
+    const combo = (await send(admin, 'post', '/api/combos', { nombre: 'Combo Reinicio', precio: 20000, platos: [{ platoId: item().platoId, varianteId: item().varianteId, cantidad: 1 }] }).expect(201)).body;
+    const pc = (await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 6', items: [{ comboId: combo.id }] }).expect(201)).body.pedido;
+    const totalAntes = Number((await db('pedidos').where({ id: p.id }).first()).total);
+    await db('config').insert({ clave: 'promos_reinicio', valor: JSON.stringify('2000-01-01 00:00:00') });
     const antes = (await admin.get('/api/promociones/estadisticas').expect(200)).body;
     expect(antes.promociones.pedidos).toBeGreaterThan(0);
+    expect(antes.combos.unidades).toBe(1);
 
     await send(ana, 'post', '/api/admin/promociones/reiniciar', { confirmar: 'BORRAR' }).expect(403);
     await send(admin, 'post', '/api/admin/promociones/reiniciar', {}).expect(400);
@@ -160,11 +165,18 @@ describe('Reiniciar puntos y promociones', () => {
 
     const fila = await db('pedidos').where({ id: p.id }).first();
     expect(fila.promocion_id).toBeNull();
-    expect(Number(fila.descuento_promo)).toBeGreaterThan(0); // el descuento cobrado no se pierde
+    expect(fila.promocion_nombre).toBeNull();
+    expect(Number(fila.descuento_promo)).toBe(0);
+    expect(Number(fila.total)).toBe(totalAntes); // el total cobrado no cambia
+    expect(await db('combos').where({ id: combo.id }).first()).toBeTruthy(); // el combo configurado se queda
+    expect((await db('pedido_items').where({ pedido_id: pc.id }).first()).combo_id).toBeNull();
+    expect((await db('pedido_item_combo').count({ n: '*' }).first()).n).toBe(0);
+    expect(await db('config').where({ clave: 'promos_reinicio' }).first()).toBeUndefined();
     expect(await db('promociones').where({ id: promo.id }).first()).toBeTruthy();
     const tras = (await admin.get('/api/promociones/estadisticas').expect(200)).body;
     expect(tras.promociones).toMatchObject({ pedidos: 0, descuentoTotal: 0, porPromocion: [] });
-    expect(tras.combos.unidades).toBe(0);
+    expect(tras.combos).toMatchObject({ unidades: 0, ingresos: 0, estrella: null, porCombo: [] });
+    expect(tras.promociones).toMatchObject({ ingresos: 0, porcentajePedidos: 0, ticketPromedioConPromo: 0 });
     // Un pedido nuevo vuelve a contar desde cero.
     await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 5', items: [item()] }).expect(201);
     expect((await admin.get('/api/promociones/estadisticas').expect(200)).body.promociones.pedidos).toBe(1);

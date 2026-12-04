@@ -17,7 +17,7 @@ const llamadasRep = f => f.mock.calls.filter(([u]) => String(u).startsWith('/api
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.querySelectorAll('.toast:not([role])').forEach(e => e.remove()); });
 
-describe('Reiniciar reportes y archivar facturas', () => {
+describe('Reiniciar reportes y facturas', () => {
   it('Reporte: el botón reinicia con confirmación y recarga los datos', async () => {
     const f = mockApi({ ...rutas, 'POST /api/admin/reiniciar-reportes': { ok: true, pedidos: 5, compras: 2 } });
     renderWith(<Reporte />);
@@ -33,16 +33,11 @@ describe('Reiniciar reportes y archivar facturas', () => {
     await vi.waitFor(() => expect(llamadasRep(f)).toBeGreaterThan(n));
   });
 
-  it('Facturas: Archivar todo pide confirmación, archiva y recarga', async () => {
-    const f = mockApi({ ...rutas, 'POST /api/admin/archivar-facturas': { ok: true, facturas: 1 } });
+  it('Facturas: ya no ofrece archivar (el reinicio de reportes lo reemplaza)', async () => {
+    const f = mockApi({ ...rutas });
     renderWith(<Facturas />);
     await screen.findByText('Luz');
-    await userEvent.click(screen.getByRole('button', { name: 'Archivar todo' }));
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('button', { name: 'Archivar todo' })).toBeNull();
     expect(llamada(f, 'POST', '/api/admin/archivar-facturas')).toBeUndefined();
-    await userEvent.click(screen.getByRole('button', { name: 'Archivar todo' }));
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archivar todo' }));
-    await vi.waitFor(() => expect(cuerpo(f, 'POST', '/api/admin/archivar-facturas')).toEqual({ confirmar: 'ARCHIVAR' }));
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });

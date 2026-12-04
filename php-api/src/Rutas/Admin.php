@@ -26,8 +26,8 @@ final class Admin
             $f = Rango::rango(Rango::validar($req->query));
             $pagina = self::entero($req->query, 'pagina', 1, 1, 100000);
             $porPagina = self::entero($req->query, 'porPagina', 20, 1, 100);
-            // Las facturas ocultas con "Archivar facturas" no salen (ya no hay filtro para verlas).
-            $where = 'p.facturas_archivado_en IS NULL';
+            // Nada se archiva: se ven todas las facturas (la columna facturas_archivado_en se conserva sin uso).
+            $where = '1=1';
             $p = [];
             if ($f['desde']) { $where .= ' AND p.creado_en >= ?'; $p[] = Fmt::sql($f['desde']); }
             if ($f['hasta']) { $where .= ' AND p.creado_en < ?'; $p[] = Fmt::sql($f['hasta']); }
@@ -46,14 +46,6 @@ final class Admin
                 'total' => $total, 'pagina' => $pagina, 'porPagina' => $porPagina, 'paginas' => (int) ceil($total / $porPagina),
                 'facturas' => $ids ? P::cargarPedidos('p.id IN (' . Db::marcas($ids) . ')', $ids) : [],
             ];
-        });
-
-        $r->post('/api/admin/archivar-facturas', function (Request $req) {
-            Auth::rol($req, 'cocina');
-            if (($req->datos()['confirmar'] ?? null) !== 'ARCHIVAR') V::fallo('Escribe ARCHIVAR para confirmar', 'confirmar');
-            $n = Db::ejecutar('UPDATE pedidos SET facturas_archivado_en = NOW() WHERE facturas_archivado_en IS NULL');
-            Bitacora::registrar($req, 'Archivó el historial de facturas');
-            return ['ok' => true, 'facturas' => $n];
         });
 
         $r->post('/api/admin/reiniciar-reportes', function (Request $req) {
