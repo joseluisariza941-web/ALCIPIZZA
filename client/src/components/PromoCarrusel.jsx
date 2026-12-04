@@ -1,11 +1,11 @@
-// Carrusel de promociones y combos con multimedia: cambia solo cada 30 s. Si las promociones están apagadas
+// Carrusel de promociones y combos con multimedia: cambia solo cada 10 s. Si las promociones están apagadas
 // (o no hay nada que mostrar) no pinta absolutamente nada.
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import Medio from './Medio.jsx';
 import { pesos } from '../cliente/formato.js';
 
-export const INTERVALO_CARRUSEL = 30000;
+export const INTERVALO_CARRUSEL = 10000;
 
 /**
  * Qué hacer al tocar una diapositiva: agregar el combo, abrir el plato de la promoción o bajar al menú.

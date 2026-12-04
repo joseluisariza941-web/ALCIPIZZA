@@ -19,7 +19,7 @@ describe('crearItem', () => {
   it('toma la variante y los extras, y calcula el precio para mostrar', () => {
     const it1 = crearItem(hamburguesa, { varianteId: 22, extras: [2, 4], sin: ['Tomate'], salsas: ['Ketchup'], nota: 'bien asada' });
     expect(it1).toEqual({
-      platoId: 2, varianteId: 22, extras: [2, 4], salsas: ['Ketchup'], sin: ['Tomate'], nota: 'bien asada',
+      platoId: 2, varianteId: 22, extras: [2, 4], salsas: ['Ketchup'], salsasQuitadas: ['Mayonesa'], sin: ['Tomate'], nota: 'bien asada',
       emoji: '🍔', nombre: 'Hamburguesa', variante: 'Doble carne', extrasNombres: ['Papas mediana', 'Queso extra'], precio: 27000,
     });
   });
@@ -157,7 +157,7 @@ describe('editar un pedido existente', () => {
 
   it('itemsDePedido vuelve a armar el carrito', () => {
     expect(itemsDePedido(pedido)).toEqual([{
-      platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], sin: ['Tomate'], nota: 'x',
+      platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], salsasQuitadas: [], sin: ['Tomate'], nota: 'x',
       emoji: '🍔', nombre: 'Hamburguesa', variante: 'Doble carne', extrasNombres: ['Queso extra'], precio: 22000,
     }]);
   });

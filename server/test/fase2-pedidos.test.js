@@ -50,7 +50,7 @@ describe('Fase 2 · crear pedido web', () => {
         { id: extra('Hamburguesa', 'Papas mediana'), nombre: 'Papas mediana', precio: 5000 },
         { id: extra('Hamburguesa', 'Queso extra'), nombre: 'Queso extra', precio: 2000 },
       ],
-      salsas: ['Ketchup'], sin: ['Tomate'],
+      salsas: ['Ketchup'], sin: ['Tomate'], salsasQuitadas: ['Mayonesa', 'Mostaza'],
     }]);
     expect(token).toMatch(/^[\w-]{24,}$/);
     const fila = await db('pedidos').where({ id: pedido.id }).first();

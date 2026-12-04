@@ -355,7 +355,16 @@ final class Pedidos
         $pid = array_map(fn($x) => (int) $x['id'], $pedidos);
         $items = Db::todos('SELECT * FROM pedido_items WHERE pedido_id IN (' . Db::marcas($pid) . ') ORDER BY id', $pid);
         $extras = $salsas = $sin = $combo = [];
+        $ofrecidas = [];
         if ($items) {
+            // salsas que ofrece hoy cada plato: las quitadas del ítem son estas menos las elegidas
+            $platoIds = array_values(array_unique(array_map(fn($x) => (int) $x['plato_id'], array_filter($items, fn($x) => $x['plato_id'] !== null))));
+            if ($platoIds) {
+                foreach (Db::todos('SELECT ps.plato_id, i.nombre FROM plato_salsas ps JOIN insumos i ON i.id = ps.insumo_id
+                    WHERE ps.plato_id IN (' . Db::marcas($platoIds) . ') ORDER BY i.nombre', $platoIds) as $o) {
+                    $ofrecidas[(int) $o['plato_id']][] = $o['nombre'];
+                }
+            }
             $iid = array_map(fn($x) => (int) $x['id'], $items);
             $in = Db::marcas($iid);
             $extras = Db::todos("SELECT * FROM pedido_item_extras WHERE item_id IN ($in) ORDER BY id", $iid);
@@ -384,7 +393,12 @@ final class Pedidos
                 ], $extras[$id] ?? []),
                 'salsas' => array_map(fn($s) => $s['salsa'], $salsas[$id] ?? []),
                 'sin' => array_map(fn($s) => $s['ingrediente'], $sin[$id] ?? []),
-            ] + ($i['combo_id'] !== null ? [
+            ] + ($i['plato_id'] !== null ? [
+                'salsasQuitadas' => array_values(array_diff(
+                    $ofrecidas[(int) $i['plato_id']] ?? [],
+                    array_map(fn($s) => $s['salsa'], $salsas[$id] ?? [])
+                )),
+            ] : []) + ($i['combo_id'] !== null ? [
                 // solo los combos llevan estas claves: los ítems de plato conservan su forma de siempre
                 'comboId' => (int) $i['combo_id'],
                 'componentes' => array_map(fn($c) => [
