@@ -83,9 +83,10 @@ export function validarPlato(f, insumos) {
 export function platoABody(p, extras) {
   return {
     nombre: p.nombre, emoji: p.emoji, categoria: p.categoria, imagenUrl: p.imagenUrl || '',
-    variantes: p.variantes.map(v => conId(v.id, { nombre: v.nombre, precio: v.precio, multiplicador: v.multiplicador ?? 1 })),
+    variantes: p.variantes.map(v => conId(v.id, { nombre: v.nombre, precio: v.precio, multiplicador: v.multiplicador ?? 1, ...(v.insumoId != null ? { insumoId: v.insumoId } : {}) })),
     ingredientes: (p.ingredientes || []).map(g => ({ insumoId: g.insumoId, cantidad: g.cantidad, unidad: g.unidad || g.unidadInsumo || 'und' })),
     salsas: (p.salsas || []).map(s => (typeof s === 'object' ? s.insumoId : s)), extras,
+    ...(p.tipoBebidaId != null ? { tipoBebidaId: p.tipoBebidaId } : {}),
   };
 }
 

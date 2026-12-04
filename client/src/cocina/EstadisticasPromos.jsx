@@ -2,6 +2,9 @@ import { useState } from 'react';
 import Medio from '../components/Medio.jsx';
 import { useCarga } from './hooks.js';
 import { pesos } from '../cliente/formato.js';
+import { api } from '../api.js';
+import ConfirmarBorrar from './ConfirmarBorrar.jsx';
+import { exito, toastError } from './toast.js';
 
 const Kpi = ({ valor, texto }) => <div className="card kpi"><b>{valor}</b><small>{texto}</small></div>;
 
@@ -9,15 +12,28 @@ const Kpi = ({ valor, texto }) => <div className="card kpi"><b>{valor}</b><small
 export default function EstadisticasPromos() {
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
+  const [reiniciando, setReiniciando] = useState(false);
   const qs = [desde && `desde=${desde}`, hasta && `hasta=${hasta}`].filter(Boolean).join('&');
   const r = useCarga(`/api/promociones/estadisticas${qs ? '?' + qs : ''}`, /** @type {any} */ (null));
   const d = r.data;
   const p = d?.promociones;
   const c = d?.combos;
 
+  async function reiniciar() {
+    try {
+      await api.post('/api/admin/promociones/reiniciar', { confirmar: 'BORRAR' });
+      exito('Estadísticas de promociones reiniciadas');
+      setReiniciando(false);
+      await r.recargar();
+    } catch (e) { toastError(e); }
+  }
+
   return (
     <>
-      <h3>Estadísticas</h3>
+      <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <h3>Estadísticas</h3>
+        <button className="btn s" style={{ background: '#c4161c', color: '#fff' }} onClick={() => setReiniciando(true)}>Reiniciar Promociones</button>
+      </div>
       <div className="fg">
         <label>Desde<input type="date" value={desde} onChange={e => setDesde(e.target.value)} /></label>
         <label>Hasta<input type="date" value={hasta} onChange={e => setHasta(e.target.value)} /></label>
@@ -67,6 +83,12 @@ export default function EstadisticasPromos() {
             </table>
           </div>
         </>
+      )}
+      {reiniciando && (
+        <ConfirmarBorrar titulo="Reiniciar Promociones" boton="Reiniciar Promociones" onConfirmar={reiniciar} onCerrar={() => setReiniciando(false)}>
+          <p className="sm">Borra de verdad las estadísticas de promociones y de combos: vuelven a cero. No se pueden recuperar.</p>
+          <p><b>Las promociones y los combos configurados no se tocan</b>, ni tampoco los pedidos ni las facturas.</p>
+        </ConfirmarBorrar>
       )}
     </>
   );

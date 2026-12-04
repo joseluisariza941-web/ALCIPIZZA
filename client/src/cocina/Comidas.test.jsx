@@ -38,8 +38,8 @@ describe('Comidas: platos y bebidas', () => {
     expect(t.getByText('Pequeña $16.000')).toHaveClass('pl');
     expect(t.getByText('Queso 100 g')).toHaveClass('pl', 'ig2');
     expect(t.getByText('🥫 Ketchup')).toHaveClass('pl');
-    const beb = screen.getByText('Gaseosa', { selector: 'b' }).closest('tr');
-    expect(within(beb).getByText('📦 Gaseosa')).toBeInTheDocument();
+    // Las bebidas (categoría Bebidas) salen de la pestaña Platos.
+    expect(screen.queryByText('Gaseosa', { selector: 'b' })).toBeNull();
   });
 
   it('muestra un plato con variantes, ingredientes y salsas nulos', async () => {
