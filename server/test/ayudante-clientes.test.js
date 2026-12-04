@@ -151,11 +151,19 @@ describe('Reiniciar puntos y promociones', () => {
     expect((await db('pedidos').where({ id: p.id }).first()).promocion_id).toBe(promo.id);
     const combo = (await send(admin, 'post', '/api/combos', { nombre: 'Combo Reinicio', precio: 20000, platos: [{ platoId: item().platoId, varianteId: item().varianteId, cantidad: 1 }] }).expect(201)).body;
     const pc = (await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 6', items: [{ comboId: combo.id }] }).expect(201)).body.pedido;
+    const abierto = (await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 7', items: [{ comboId: combo.id }] }).expect(201)).body.pedido;
+    const enCurso = await db('pedidos').where({ id: abierto.id }).first();
+    expect(enCurso.promocion_id).toBe(promo.id);
+    // p y pc se cierran (cobrados y entregados); `abierto` sigue en curso.
+    for (const x of [p, pc]) {
+      await send(admin, 'post', `/api/pedidos/${x.id}/pago`, { metodoPago: 'ef' }).expect(200);
+      await send(admin, 'patch', `/api/pedidos/${x.id}/estado`, { estado: 'entregado' }).expect(200);
+    }
     const totalAntes = Number((await db('pedidos').where({ id: p.id }).first()).total);
     await db('config').insert({ clave: 'promos_reinicio', valor: JSON.stringify('2000-01-01 00:00:00') });
     const antes = (await admin.get('/api/promociones/estadisticas').expect(200)).body;
     expect(antes.promociones.pedidos).toBeGreaterThan(0);
-    expect(antes.combos.unidades).toBe(1);
+    expect(antes.combos.unidades).toBe(2);
 
     await send(ana, 'post', '/api/admin/promociones/reiniciar', { confirmar: 'BORRAR' }).expect(403);
     await send(admin, 'post', '/api/admin/promociones/reiniciar', {}).expect(400);
@@ -170,13 +178,27 @@ describe('Reiniciar puntos y promociones', () => {
     expect(Number(fila.total)).toBe(totalAntes); // el total cobrado no cambia
     expect(await db('combos').where({ id: combo.id }).first()).toBeTruthy(); // el combo configurado se queda
     expect((await db('pedido_items').where({ pedido_id: pc.id }).first()).combo_id).toBeNull();
-    expect((await db('pedido_item_combo').count({ n: '*' }).first()).n).toBe(0);
+    expect((await db('pedido_item_combo').whereIn('item_id', db('pedido_items').where({ pedido_id: pc.id }).select('id')).count({ n: '*' }).first()).n).toBe(0);
+    // El pedido en curso no se toca: conserva promoción, combo y componentes (para reponer inventario si se cancela).
+    const sigue = await db('pedidos').where({ id: abierto.id }).first();
+    expect(sigue.promocion_id).toBe(promo.id);
+    expect(Number(sigue.descuento_promo)).toBeGreaterThan(0);
+    const itAbierto = await db('pedido_items').where({ pedido_id: abierto.id }).first();
+    expect(itAbierto.combo_id).toBe(combo.id);
+    expect((await db('pedido_item_combo').where({ item_id: itAbierto.id }).count({ n: '*' }).first()).n).toBeGreaterThan(0);
     expect(await db('config').where({ clave: 'promos_reinicio' }).first()).toBeUndefined();
     expect(await db('promociones').where({ id: promo.id }).first()).toBeTruthy();
     const tras = (await admin.get('/api/promociones/estadisticas').expect(200)).body;
-    expect(tras.promociones).toMatchObject({ pedidos: 0, descuentoTotal: 0, porPromocion: [] });
-    expect(tras.combos).toMatchObject({ unidades: 0, ingresos: 0, estrella: null, porCombo: [] });
-    expect(tras.promociones).toMatchObject({ ingresos: 0, porcentajePedidos: 0, ticketPromedioConPromo: 0 });
+    expect(tras.promociones.pedidos).toBe(1); // solo queda el pedido en curso
+    expect(tras.combos.unidades).toBe(1);
+    // Al cerrar también el pedido en curso y reiniciar de nuevo, todo queda en cero.
+    await send(admin, 'post', `/api/pedidos/${abierto.id}/pago`, { metodoPago: 'ef' }).expect(200);
+    await send(admin, 'patch', `/api/pedidos/${abierto.id}/estado`, { estado: 'entregado' }).expect(200);
+    await send(admin, 'post', '/api/admin/promociones/reiniciar', { confirmar: 'BORRAR' }).expect(200);
+    const cero = (await admin.get('/api/promociones/estadisticas').expect(200)).body;
+    expect(cero.promociones).toMatchObject({ pedidos: 0, descuentoTotal: 0, porPromocion: [] });
+    expect(cero.combos).toMatchObject({ unidades: 0, ingresos: 0, estrella: null, porCombo: [] });
+    expect(cero.promociones).toMatchObject({ ingresos: 0, porcentajePedidos: 0, ticketPromedioConPromo: 0 });
     // Un pedido nuevo vuelve a contar desde cero.
     await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 5', items: [item()] }).expect(201);
     expect((await admin.get('/api/promociones/estadisticas').expect(200)).body.promociones.pedidos).toBe(1);

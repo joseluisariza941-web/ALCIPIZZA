@@ -32,18 +32,24 @@ final class Promociones
         });
 
         // Borrado real de las estadísticas de promociones y combos, sin fecha de corte. No toca las promociones ni los
-        // combos configurados ni el total cobrado de los pedidos (subtotal, total y facturas quedan igual).
+        // combos configurados ni el total cobrado de los pedidos (subtotal, total y facturas quedan igual). Solo afecta a
+        // pedidos cerrados.
         $r->post('/api/admin/promociones/reiniciar', function (Request $req) {
             Auth::rol($req, 'cocina');
             if (($req->datos()['confirmar'] ?? null) !== 'BORRAR') V::fallo('Escribe BORRAR para confirmar', 'confirmar');
-            $n = Db::tx(function () {
-                // Promociones: se borra el vínculo y el descuento de promoción de cada pedido.
-                $pedidos = Db::ejecutar('UPDATE pedidos SET promocion_id = NULL, promocion_nombre = NULL, descuento_promo = 0
-                    WHERE promocion_id IS NOT NULL OR promocion_nombre IS NOT NULL OR descuento_promo <> 0');
+            // Solo pedidos cerrados (cancelados, o entregados y pagados): los que siguen en curso o por cobrar no se tocan,
+            // porque al cancelarlos después hace falta su combo y su personalización para reponer el inventario.
+            $cerrado = "(estado = 'cancelado' OR (estado = 'entregado' AND pago_estado = 'pagado'))";
+            $n = Db::tx(function () use ($cerrado) {
+                // Promociones: se borra el vínculo y el descuento de promoción de cada pedido cerrado.
+                $pedidos = Db::ejecutar("UPDATE pedidos SET promocion_id = NULL, promocion_nombre = NULL, descuento_promo = 0
+                    WHERE $cerrado AND (promocion_id IS NOT NULL OR promocion_nombre IS NOT NULL OR descuento_promo <> 0)");
                 // Combos: se borra el registro de venta del combo (vínculo y copia de componentes). La línea sigue en la
                 // factura con su nombre y precio, como un ítem más.
-                $combos = Db::ejecutar('UPDATE pedido_items SET combo_id = NULL WHERE combo_id IS NOT NULL');
-                Db::ejecutar('DELETE FROM pedido_item_combo');
+                $combos = Db::ejecutar("UPDATE pedido_items SET combo_id = NULL
+                    WHERE combo_id IS NOT NULL AND pedido_id IN (SELECT id FROM pedidos WHERE $cerrado)");
+                Db::ejecutar("DELETE FROM pedido_item_combo
+                    WHERE item_id IN (SELECT id FROM pedido_items WHERE pedido_id IN (SELECT id FROM pedidos WHERE $cerrado))");
                 Db::ejecutar('DELETE FROM config WHERE clave = ?', ['promos_reinicio']); // ya no hay fecha de corte
                 return ['pedidos' => $pedidos, 'combos' => $combos];
             });
