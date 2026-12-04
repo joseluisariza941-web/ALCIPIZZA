@@ -46,7 +46,7 @@ describe('carrito', () => {
     expect(it).toEqual({
       platoId: 1, varianteId: 11, nombre: 'Pizza', emoji: '🍕', variante: 'Mediana', precio: 33000,
       extras: [{ id: 4, nombre: 'Queso extra', precio: 3000 }, { id: 5, nombre: 'Tocineta', precio: 2000 }],
-      sin: ['Jamón'], salsas: ['Ketchup'], nota: 'bien asada',
+      sin: ['Jamón'], salsas: ['Ketchup'], salsasQuitadas: ['Rosada'], nota: 'bien asada',
     });
   });
 
@@ -91,7 +91,7 @@ describe('carrito', () => {
       extras: [{ id: 4, nombre: 'Queso extra', precio: 3000 }], salsas: ['Ketchup'], sin: ['Queso'] }] };
     expect(carritoDesdePedido(pedido, [PIZZA])).toEqual([{
       platoId: 1, varianteId: 11, nombre: 'Pizza', emoji: '🍕', variante: 'Mediana', precio: 31000,
-      extras: [{ id: 4, nombre: 'Queso extra', precio: 3000 }], sin: ['Queso'], salsas: ['Ketchup'], nota: 'x',
+      extras: [{ id: 4, nombre: 'Queso extra', precio: 3000 }], sin: ['Queso'], salsas: ['Ketchup'], salsasQuitadas: [], nota: 'x',
     }]);
   });
 });

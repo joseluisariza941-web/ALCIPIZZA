@@ -11,7 +11,7 @@ export default function CombosMenu({ combos, onAgregar }) {
       <div className="grid">
         {combos.map(c => (
           <div className="card combo" key={c.id}>
-            {c.mediaUrl ? <Medio src={c.mediaUrl} tipo={c.mediaTipo} alt={c.nombre} /> : <div className="em">🎁</div>}
+            {c.mediaUrl ? <Medio className="pim pim-combo" src={c.mediaUrl} tipo={c.mediaTipo} alt={c.nombre} /> : <div className="em">🎁</div>}
             <h3>{c.nombre}</h3>
             {c.descripcion && <p className="sm">{c.descripcion}</p>}
             <ul className="lcombo">{lineasCombo(c.componentes).map(l => <li key={l}>{l}</li>)}</ul>

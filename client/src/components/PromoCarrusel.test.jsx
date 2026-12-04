@@ -47,16 +47,16 @@ describe('PromoCarrusel', () => {
     expect(screen.getByRole('button', { name: 'Pedir 2x1 Pizzas' })).toHaveTextContent('20% de descuento');
   });
 
-  it('rota sola cada 30 segundos y da la vuelta', async () => {
+  it('rota sola cada 10 segundos y da la vuelta', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mockApi({ 'GET /api/public/carrusel': { activo: true, items: ITEMS } });
     render(<PromoCarrusel onElegir={() => {}} />);
     await screen.findByRole('button', { name: 'Pedir Combo Familiar' });
-    await act(async () => { vi.advanceTimersByTime(29000); });
+    await act(async () => { vi.advanceTimersByTime(9000); });
     expect(screen.getByRole('button', { name: 'Pedir Combo Familiar' })).toBeInTheDocument();
     await act(async () => { vi.advanceTimersByTime(1500); });
     expect(screen.getByRole('button', { name: 'Pedir 2x1 Pizzas' })).toBeInTheDocument();
-    await act(async () => { vi.advanceTimersByTime(30000); });
+    await act(async () => { vi.advanceTimersByTime(10000); });
     expect(screen.getByRole('button', { name: 'Pedir Combo Familiar' })).toBeInTheDocument();
   });
 

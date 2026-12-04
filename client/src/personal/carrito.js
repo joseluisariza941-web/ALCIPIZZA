@@ -1,5 +1,6 @@
 // Lógica pura del pedido de la mesera: carrito, validación y cuerpo para la API.
 import { celularValido, normalizarCelular, itemDeCombo } from '../cliente/carrito.js';
+import { salsasQuitadas } from '../cliente/menu.js';
 
 /**
  * @typedef {{ id:number, nombre:string, precio:number }} Variante
@@ -30,6 +31,7 @@ export function itemDesdeSeleccion(plato, sel, todo = false) {
     extras,
     sin: todo ? [] : [...sel.sin],
     salsas: todo ? [...(plato.salsas || [])] : [...sel.salsas],
+    salsasQuitadas: todo ? [] : salsasQuitadas(plato, sel.salsas),
     nota: (sel.nota || '').trim(),
   };
 }
@@ -88,7 +90,7 @@ export function carritoDesdePedido(pedido, menu) {
     return {
       platoId: it.platoId, varianteId: v?.id ?? null, nombre: it.nombre, emoji: it.emoji, variante: it.variante,
       precio: v ? v.precio + extras.reduce((a, e) => a + e.precio, 0) : it.precioUnitario,
-      extras, sin: [...(it.sin || [])], salsas: [...(it.salsas || [])], nota: it.nota || '',
+      extras, sin: [...(it.sin || [])], salsas: [...(it.salsas || [])], salsasQuitadas: [...(it.salsasQuitadas || [])], nota: it.nota || '',
     };
   });
 }

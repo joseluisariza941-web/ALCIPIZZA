@@ -1,4 +1,5 @@
 // Lógica pura del carrito y del cuerpo de POST /api/pedidos (sin precios: el servidor los recalcula).
+import { salsasQuitadas } from './menu.js';
 
 /**
  * @typedef {{ id:number, nombre:string, precio:number }} Variante
@@ -26,7 +27,7 @@ export function crearItem(plato, { varianteId, extras = [], sin = [], salsas = [
   const xs = extras.map(id => (plato.extras || []).find(e => e.id === id)).filter(Boolean);
   return {
     platoId: plato.id, varianteId: v.id, extras: xs.map(e => e.id),
-    salsas: conTodo ? [...(plato.salsas || [])] : salsas, sin: conTodo ? [] : sin, nota,
+    salsas: conTodo ? [...(plato.salsas || [])] : salsas, salsasQuitadas: conTodo ? [] : salsasQuitadas(plato, salsas), sin: conTodo ? [] : sin, nota,
     emoji: plato.emoji, nombre: plato.nombre, variante: v.nombre, extrasNombres: xs.map(e => e.nombre),
     precio: v.precio + xs.reduce((a, e) => a + e.precio, 0),
   };
@@ -70,7 +71,7 @@ export const celularValido = celular => /^3\d{9}$/.test(normalizarCelular(celula
 export function itemsDePedido(pedido) {
   return (pedido?.items || []).map(it => it.comboId ? { ...itemDeCombo({ id: it.comboId, nombre: it.nombre, precio: it.precioUnitario || 0, componentes: it.componentes }), nota: it.nota || '' } : ({
     platoId: it.platoId, varianteId: it.varianteId, extras: (it.extras || []).map(e => e.id),
-    salsas: it.salsas || [], sin: it.sin || [], nota: it.nota || '',
+    salsas: it.salsas || [], salsasQuitadas: it.salsasQuitadas || [], sin: it.sin || [], nota: it.nota || '',
     emoji: it.emoji, nombre: it.nombre, variante: it.variante,
     extrasNombres: (it.extras || []).map(e => e.nombre), precio: it.precioUnitario || 0,
   }));

@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { esBebida, itemDesdeSeleccion } from './carrito.js';
 import { Modal } from './componentes.jsx';
 import { pesos } from './formato.js';
+import { categoriasMenu } from '../cliente/menu.js';
 
 /** @typedef {import('./carrito.js').Plato} Plato */
 
 /** @param {{ platos:Plato[], onElegir:(p:Plato)=>void }} p */
 export function Menu({ platos, onElegir }) {
   const [cat, setCat] = useState('Todo');
-  const cats = ['Todo', ...new Set(platos.map(p => p.categoria))];
+  const cats = categoriasMenu(platos);
   const vis = platos.filter(p => cat === 'Todo' || p.categoria === cat);
   return (
     <>

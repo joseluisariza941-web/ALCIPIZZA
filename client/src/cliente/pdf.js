@@ -1,5 +1,6 @@
 // Generador de PDF sin dependencias (mkpdf original como función pura) + tirilla en PDF + descarga.
 import { fechaCorta, lineasCombo, pesos, precioItem } from './formato.js';
+import { lineaSalsasQuitadas } from './menu.js';
 
 /**
  * Tabla en PDF horizontal (carta), paginada.
@@ -51,6 +52,7 @@ export function pdfRecibo(o, cfg, color) {
     c.componentes?.length ? 'lleva: ' + lineasCombo(c.componentes).join(', ') : '',
     c.sin?.length ? 'sin ' + c.sin.join(', ') : '',
     c.extras?.length ? '+ ' + c.extras.map(e => e.nombre).join(', ') : '',
+    lineaSalsasQuitadas(c.salsasQuitadas),
     c.salsas?.length ? 'salsas: ' + c.salsas.join(', ') : '',
     c.nota ? `"${c.nota}"` : '',
   ].filter(Boolean).join(' · ') || '-';

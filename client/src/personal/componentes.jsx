@@ -2,6 +2,7 @@
 import { createPortal } from 'react-dom';
 import { pesos } from './formato.js';
 import { lineasCombo } from '../cliente/formato.js';
+import { lineaSalsasQuitadas } from '../cliente/menu.js';
 
 /** Contenedor de modal (.md) accesible, montado en el body para que al imprimir salga solo la ventana. @param {{ etiqueta:string, children:any }} p */
 export function Modal({ etiqueta, children }) {
@@ -10,7 +11,7 @@ export function Modal({ etiqueta, children }) {
 
 /**
  * Detalles de un ítem (sin, extras, salsas, nota). Sirve para el carrito y para ItemPedido de la API.
- * @param {{ c:{sin?:string[], extras?:{nombre:string}[], salsas?:string[], nota?:string}, salsas?:string, nota?:boolean }} p
+ * @param {{ c:{sin?:string[], extras?:{nombre:string}[], salsas?:string[], salsasQuitadas?:string[], nota?:string}, salsas?:string, nota?:boolean }} p
  */
 export function DetalleItem({ c, salsas = 'salsas: ', nota = true }) {
   return (
@@ -18,6 +19,7 @@ export function DetalleItem({ c, salsas = 'salsas: ', nota = true }) {
       {lineasCombo(c.componentes).map(l => <span key={l}><br /><small>{l}</small></span>)}
       {c.sin?.length ? <><br /><small>sin {c.sin.join(', ')}</small></> : null}
       {c.extras?.length ? <><br /><small>+ {c.extras.map(e => e.nombre).join(', ')}</small></> : null}
+      {c.salsasQuitadas?.length ? <><br /><small>{lineaSalsasQuitadas(c.salsasQuitadas)}</small></> : null}
       {c.salsas?.length ? <><br /><small>{salsas}{c.salsas.join(', ')}</small></> : null}
       {nota && c.nota ? <><br /><small>“{c.nota}”</small></> : null}
     </>

@@ -226,7 +226,7 @@ function Cliente() {
             {items.map((it, i) => (
               <p className="r" key={i}>
                 <span>{it.emoji} <b>{it.nombre}</b> ({it.variante})
-                  <DetalleItem componentes={it.componentes} sin={it.sin} extras={it.extrasNombres} salsas={it.salsas} nota={it.nota} /></span>
+                  <DetalleItem componentes={it.componentes} sin={it.sin} extras={it.extrasNombres} salsas={it.salsas} salsasQuitadas={it.salsasQuitadas} nota={it.nota} /></span>
                 <b>{pesos(it.precio)}</b>
               </p>
             ))}

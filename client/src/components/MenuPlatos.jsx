@@ -3,13 +3,14 @@ import Medio from './Medio.jsx';
 import { useState } from 'react';
 import { pesos } from '../cliente/formato.js';
 import { esBebida } from '../cliente/carrito.js';
+import { categoriasMenu } from '../cliente/menu.js';
 
 /**
  * @param {{ platos: import('../cliente/carrito.js').Plato[], onElegir: (p: import('../cliente/carrito.js').Plato) => void }} p
  */
 export default function MenuPlatos({ platos, onElegir }) {
   const [cat, setCat] = useState('Todo');
-  const cats = ['Todo', ...new Set(platos.map(p => p.categoria))];
+  const cats = categoriasMenu(platos);
   const lista = platos.filter(p => cat === 'Todo' || p.categoria === cat);
   return (
     <>
