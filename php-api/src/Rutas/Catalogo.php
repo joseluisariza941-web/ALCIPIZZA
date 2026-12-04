@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Alci\Rutas;
 
 use Alci\Core\{Auth, Db, HttpError, Request, Respuesta, Router};
-use Alci\Servicios\{Archivo, Bitacora, Esquema as Z, Menu, Unidades};
+use Alci\Servicios\{Archivo, Bitacora, Esquema as Z, Menu, TiposBebida, Unidades};
 
 /** Administración del catálogo: platos y extras (rol cocina). Igual que routes/catalogo.js (montado en /api/admin). */
 final class Catalogo
@@ -49,8 +49,12 @@ final class Catalogo
             'categoria' => Z::texto(trim: true, min: [1, 'Escribe la categoría'], max: [60, null]),
             'activo' => Z::porDefecto(Z::booleano(), true),
             'orden' => Z::opcional(Z::numero(entero: true, min: [0, null])),
+            // Bebida a la venta: plato de la categoría Bebidas ligado a un tipo de bebida.
+            'tipoBebidaId' => Z::opcional(Z::nulable($idPos)),
             'variantes' => Z::arreglo(Z::objeto([
                 'id' => Z::opcional($idPos),
+                // Solo bebidas: producto del inventario que gasta este tamaño (1 und por venta).
+                'insumoId' => Z::opcional(Z::nulable($idPos)),
                 'nombre' => Z::texto(trim: true, min: [1, 'Escribe el nombre del tamaño'], max: [60, null]),
                 'precio' => self::dinero(),
                 'multiplicador' => Z::porDefecto(Z::numero(positivo: true, max: [100, null]), 1),
@@ -88,8 +92,35 @@ final class Catalogo
         return Db::insertar('categorias', ['nombre' => $nombre, 'orden' => ($max === null ? -1 : (int) $max) + 1]);
     }
 
-    private static function revisarReferencias(array $b): void
+    /** Reglas de las bebidas a la venta: categoría Bebidas, tipo existente y cada tamaño ligado a un producto de ese tipo. */
+    private static function revisarBebida(array $b, ?int $id): void
     {
+        $tipo = $b['tipoBebidaId'] ?? null;
+        if ($tipo === null) {
+            foreach ($b['variantes'] as $v) {
+                if (!empty($v['insumoId'])) throw new HttpError(400, 'Solo las bebidas pueden ligar un tamaño a un producto del inventario');
+            }
+            return;
+        }
+        if (!TiposBebida::existe($tipo)) throw new HttpError(400, 'El tipo de bebida no existe');
+        if (!preg_match('/^bebidas?$/i', $b['categoria'])) throw new HttpError(400, 'Las bebidas a la venta van en la categoría Bebidas');
+        $otra = Db::valor('SELECT id FROM platos WHERE tipo_bebida_id = ? AND eliminado_en IS NULL' . ($id ? ' AND id <> ?' : '') . ' LIMIT 1', $id ? [$tipo, $id] : [$tipo]);
+        if ($otra !== null) throw new HttpError(409, 'Ya hay una bebida a la venta de ese tipo: agrega los tamaños en esa ficha');
+        $vistos = [];
+        foreach ($b['variantes'] as $v) {
+            if (empty($v['insumoId'])) throw new HttpError(400, "Liga el tamaño {$v['nombre']} a un producto del inventario");
+            $ins = Db::uno('SELECT tipo, tipo_bebida_id FROM insumos WHERE id = ? AND eliminado_en IS NULL', [$v['insumoId']]);
+            if (!$ins || $ins['tipo'] !== 'bebida' || (int) $ins['tipo_bebida_id'] !== $tipo) {
+                throw new HttpError(400, "El producto del tamaño {$v['nombre']} no es una bebida de ese tipo");
+            }
+            if (isset($vistos[$v['insumoId']])) throw new HttpError(400, 'Hay un producto del inventario repetido en los tamaños');
+            $vistos[$v['insumoId']] = true;
+        }
+    }
+
+    private static function revisarReferencias(array $b, ?int $id = null): void
+    {
+        self::revisarBebida($b, $id);
         $ingIds = array_map(fn($i) => $i['insumoId'], $b['ingredientes']);
         $ins = array_values(array_unique([...$ingIds, ...$b['salsas']]));
         if ($ins) {
@@ -118,7 +149,7 @@ final class Catalogo
     {
         $fila = [
             'categoria_id' => self::categoriaId($b['categoria']), 'nombre' => $b['nombre'], 'emoji' => self::oNull($b['emoji'] ?? null),
-            'activo' => (int) $b['activo'],
+            'activo' => (int) $b['activo'], 'tipo_bebida_id' => $b['tipoBebidaId'] ?? null,
         ];
         $nuevaImg = self::oNull($b['imagenUrl'] ?? null);
         // Si llega la ruta corta del mismo plato (la foto no se tocó), se conserva lo guardado.
@@ -151,7 +182,8 @@ final class Catalogo
         // nombres temporales para no chocar con el índice único (plato, nombre) al renombrar
         foreach ($mantener as $vid) Db::actualizar('plato_variantes', ['nombre' => "__tmp_$vid"], 'id = ?', [$vid]);
         foreach ($b['variantes'] as $orden => $v) {
-            $datos = ['nombre' => $v['nombre'], 'precio' => $v['precio'], 'multiplicador' => $v['multiplicador'], 'orden' => $orden];
+            $datos = ['nombre' => $v['nombre'], 'precio' => $v['precio'], 'multiplicador' => $v['multiplicador'], 'orden' => $orden,
+                'insumo_id' => !empty($v['insumoId']) ? $v['insumoId'] : null];
             if (!empty($v['id']) && in_array($v['id'], $mantener, true)) Db::actualizar('plato_variantes', $datos, 'id = ?', [$v['id']]);
             else Db::insertar('plato_variantes', ['plato_id' => $id, ...$datos]);
         }
@@ -219,7 +251,7 @@ final class Catalogo
             if (Db::valor('SELECT id FROM platos WHERE id = ? AND eliminado_en IS NULL', [$id]) === null) throw new HttpError(404, 'Plato no encontrado');
             $b = Z::validar(self::platoSchema(), $req->body);
             Db::tx(function () use ($req, $b, $id) {
-                self::revisarReferencias($b);
+                self::revisarReferencias($b, $id);
                 self::guardarPlato($id, $b);
                 Bitacora::registrar($req, "Editó el plato {$b['nombre']}");
             });

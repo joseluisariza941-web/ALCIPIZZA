@@ -15,8 +15,11 @@ final class Menu
     {
         $sql = "SELECT p.id, p.nombre, p.emoji, p.imagen_version, p.activo,
             CASE WHEN LEFT(p.imagen_url, 5) = 'data:' THEN NULL ELSE p.imagen_url END AS imagen_url,
-            CASE WHEN LEFT(p.imagen_url, 5) = 'data:' THEN SUBSTRING_INDEX(SUBSTRING(p.imagen_url, 6, 40), ';', 1) END AS imagen_mime, p.orden, p.eliminado_en, c.nombre AS categoria
-            FROM platos p JOIN categorias c ON c.id = p.categoria_id WHERE 1=1";
+            CASE WHEN LEFT(p.imagen_url, 5) = 'data:' THEN SUBSTRING_INDEX(SUBSTRING(p.imagen_url, 6, 40), ';', 1) END AS imagen_mime, p.orden, p.eliminado_en, c.nombre AS categoria,
+            p.tipo_bebida_id, tb.nombre AS tipo_bebida_nombre, tb.media_tipo AS tipo_bebida_media_tipo,
+            tb.media_version AS tipo_bebida_media_version, (tb.media_url IS NOT NULL) AS tipo_bebida_tiene_media
+            FROM platos p JOIN categorias c ON c.id = p.categoria_id
+            LEFT JOIN tipos_bebida tb ON tb.id = p.tipo_bebida_id WHERE 1=1";
         $p = [];
         $sql .= $soloEliminados ? ' AND p.eliminado_en IS NOT NULL' : ' AND p.eliminado_en IS NULL';
         if ($soloActivos) $sql .= ' AND p.activo = 1';
@@ -25,7 +28,8 @@ final class Menu
             $sql .= ' AND p.id IN (' . Db::marcas($ids) . ')';
             array_push($p, ...array_values($ids));
         }
-        $platos = Db::todos($sql . ' ORDER BY c.orden, p.orden, p.id', $p);
+        // "Bebidas" siempre de última; las demás categorías por su orden.
+        $platos = Db::todos($sql . " ORDER BY (LOWER(c.nombre) IN ('bebidas', 'bebida')), c.orden, p.orden, p.id", $p);
         if (!$platos) return [];
         $pid = array_map(fn($x) => (int) $x['id'], $platos);
         $in = Db::marcas($pid);
@@ -51,9 +55,16 @@ final class Menu
                 'imagen_tipo' => $subida ? Medios::tipoDeMime($p['imagen_mime']) : null,
                 'activo' => (bool) (int) $p['activo'], 'orden' => (int) $p['orden'], 'categoria' => $p['categoria'],
                 'eliminado_en' => $p['eliminado_en'],
+                'tipoBebidaId' => $p['tipo_bebida_id'] !== null ? (int) $p['tipo_bebida_id'] : null,
+                'tipoBebida' => $p['tipo_bebida_id'] !== null ? [
+                    'id' => (int) $p['tipo_bebida_id'], 'nombre' => $p['tipo_bebida_nombre'],
+                    'mediaUrl' => (int) $p['tipo_bebida_tiene_media'] ? Medios::url('tipo-bebida', (int) $p['tipo_bebida_id'], $p['tipo_bebida_media_version']) : null,
+                    'mediaTipo' => (int) $p['tipo_bebida_tiene_media'] ? $p['tipo_bebida_media_tipo'] : null,
+                ] : null,
                 'variantes' => array_map(fn($v) => [
                     'id' => (int) $v['id'], 'nombre' => $v['nombre'], 'precio' => Fmt::num($v['precio']),
                     'multiplicador' => Fmt::num($v['multiplicador']),
+                    'insumoId' => isset($v['insumo_id']) ? (int) $v['insumo_id'] : null,
                 ], $de($variantes, $id)),
                 'ingredientes' => array_map(fn($i) => [
                     'insumoId' => (int) $i['insumo_id'], 'nombre' => $i['nombre'], 'cantidad' => Fmt::num($i['cantidad']),
@@ -102,7 +113,7 @@ final class Menu
         };
         return [
             'id' => $p['id'], 'nombre' => $p['nombre'], 'emoji' => $p['emoji'] ?? null, 'imagenUrl' => $p['imagen_url'] ?: null, 'imagenTipo' => $p['imagen_tipo'],
-            'categoria' => $p['categoria'],
+            'categoria' => $p['categoria'], 'tipoBebida' => $p['tipoBebida'],
             'promocion' => $mejor ? ['id' => $mejor['id'], 'nombre' => $mejor['nombre'], 'etiqueta' => $mejor['etiqueta']] : null,
             'variantes' => array_map(fn($v) => ['id' => $v['id'], 'nombre' => $v['nombre'], 'precio' => $v['precio'], 'precioPromo' => $precioPromo($v)], $p['variantes']),
             'ingredientes' => array_map(fn($i) => $i['nombre'], $p['ingredientes']),
@@ -117,6 +128,7 @@ final class Menu
         $r = [
             'id' => $p['id'], 'nombre' => $p['nombre'], 'emoji' => $p['emoji'] ?? null, 'imagenUrl' => $p['imagen_url'] ?: null, 'imagenTipo' => $p['imagen_tipo'],
             'categoria' => $p['categoria'], 'activo' => $p['activo'], 'orden' => $p['orden'],
+            'tipoBebidaId' => $p['tipoBebidaId'],
             'variantes' => $p['variantes'],
             'ingredientes' => array_map(fn($i) => [
                 'insumoId' => $i['insumoId'], 'nombre' => $i['nombre'], 'cantidad' => $i['cantidad'], 'unidad' => $i['unidad'],

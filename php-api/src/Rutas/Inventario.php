@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Alci\Rutas;
 
 use Alci\Core\{Auth, Db, Fmt, HttpError, Request, Respuesta, Router};
-use Alci\Servicios\{Archivo, Bitacora, Esquema as Z, Rango, Unidades};
+use Alci\Servicios\{Archivo, Bitacora, Esquema as Z, Rango, TiposBebida, Unidades};
 
 /** Insumos, surtidores y compras (rol cocina). Igual que routes/inventario.js (montado en /api). */
 final class Inventario
@@ -14,7 +14,7 @@ final class Inventario
         return Unidades::esquema();
     }
 
-    private static function tipo(): \Closure { return Z::enumeracion(['insumo', 'salsa'], 'Tipo no válido'); }
+    private static function tipo(): \Closure { return Z::enumeracion(['insumo', 'salsa', 'bebida'], 'Tipo no válido'); }
 
     private static function noNeg(): \Closure { return Z::numero(min: [0, 'No puede ser negativo']); }
 
@@ -28,7 +28,27 @@ final class Inventario
             'stockReferencia' => Z::porDefecto(self::noNeg(), 0),
             'costo' => Z::porDefecto(self::noNeg(), 0),
             'surtidorId' => Z::porDefecto(Z::nulable(Z::numero(entero: true, positivo: true)), null),
+            // Solo bebidas: tipo de bebida y tamaño ("237 ml", "1.5 L"). En los demás tipos se guardan vacíos.
+            'tipoBebidaId' => Z::porDefecto(Z::nulable(Z::numero(entero: true, positivo: true)), null),
+            'tamano' => Z::porDefecto(Z::nulable(Z::texto(trim: true, max: [40, null])), null),
         ]);
+    }
+
+    /** Bebida: unidad siempre und, y tipo de bebida y tamaño obligatorios. Los demás tipos no llevan tipo de bebida ni tamaño. */
+    private static function normalizarBebida(array $b): array
+    {
+        if (($b['tipo'] ?? 'insumo') !== 'bebida') return [...$b, 'tipoBebidaId' => null, 'tamano' => null];
+        if (empty($b['tipoBebidaId'])) throw new HttpError(400, 'Elige el tipo de bebida', 'VALIDACION');
+        if (!TiposBebida::existe((int) $b['tipoBebidaId'])) throw new HttpError(400, 'El tipo de bebida no existe', 'VALIDACION');
+        if (trim((string) ($b['tamano'] ?? '')) === '') throw new HttpError(400, 'Escribe el tamaño de la bebida (por ejemplo 237 ml)', 'VALIDACION');
+        return [...$b, 'unidad' => 'und'];
+    }
+
+    /** Cuerpo de un insumo: si es bebida y no trae unidad, es und. */
+    private static function validarInsumo(mixed $body): array
+    {
+        if (is_array($body) && ($body['tipo'] ?? null) === 'bebida' && !isset($body['unidad'])) $body['unidad'] = 'und';
+        return self::normalizarBebida(Z::validar(self::insumoSchema(), $body));
     }
 
     private static function surtidorSchema(): \Closure
@@ -50,6 +70,8 @@ final class Inventario
                 'nombre' => Z::texto(trim: true, min: [1, 'Escribe el producto'], max: [120, null]),
                 'tipo' => Z::porDefecto(self::tipo(), 'insumo'),
                 'unidad' => Z::opcional(self::unidad()),
+                'tipoBebidaId' => Z::porDefecto(Z::nulable(Z::numero(entero: true, positivo: true)), null),
+                'tamano' => Z::porDefecto(Z::nulable(Z::texto(trim: true, max: [40, null])), null),
             ])),
             'cantidad' => Z::numero('Escribe la cantidad', positivo: 'Escribe la cantidad'),
             'unidad' => self::unidad(),
@@ -67,6 +89,7 @@ final class Inventario
             Z::issue($issues, 'Elige un insumo o escribe uno nuevo', ['insumoId']);
         }
         if ($issues) throw new HttpError(400, $issues[0]['message'], 'VALIDACION', $issues);
+        if (isset($b['nuevoInsumo'])) $b['nuevoInsumo'] = self::normalizarBebida($b['nuevoInsumo']);
         return $b;
     }
 
@@ -76,6 +99,10 @@ final class Inventario
             'id' => (int) $i['id'], 'nombre' => $i['nombre'], 'tipo' => $i['tipo'], 'unidad' => $i['unidad'],
             'stock' => Fmt::num($i['stock']), 'stockReferencia' => Fmt::num($i['stock_referencia']),
             'costo' => Fmt::num($i['costo']), 'surtidorId' => isset($i['surtidor_id']) ? (int) $i['surtidor_id'] : null,
+            'tipoBebidaId' => isset($i['tipo_bebida_id']) ? (int) $i['tipo_bebida_id'] : null,
+            'tipoBebida' => $i['tipo_bebida_nombre'] ?? null, 'tamano' => $i['tamano'] ?? null,
+            // costo invertido: suma de sus compras (sin las anuladas ni las archivadas)
+            'invertido' => Fmt::num($i['invertido'] ?? 0) ?? 0,
             'ultimaCompra' => $ult ? [
                 'fecha' => Fmt::iso($ult['fecha']), 'cantidad' => Fmt::num($ult['cantidad']), 'unidad' => $ult['unidad'],
                 'usuario' => $ult['usuario'] ?? null,
@@ -87,11 +114,13 @@ final class Inventario
     /** Insumos con su última compra (fecha, cantidad, unidad y quién la registró). */
     private static function cargarInsumos(?int $id = null, bool $soloEliminados = false): array
     {
-        $where = $soloEliminados ? 'eliminado_en IS NOT NULL' : 'eliminado_en IS NULL';
-        $sqlInsumos = 'SELECT * FROM insumos WHERE ' . $where;
+        $where = $soloEliminados ? 'i.eliminado_en IS NOT NULL' : 'i.eliminado_en IS NULL';
+        $sqlInsumos = 'SELECT i.*, t.nombre AS tipo_bebida_nombre,
+            (SELECT COALESCE(SUM(k.costo), 0) FROM compras k WHERE k.insumo_id = i.id AND k.eliminado_en IS NULL AND k.archivado_en IS NULL) AS invertido
+            FROM insumos i LEFT JOIN tipos_bebida t ON t.id = i.tipo_bebida_id WHERE ' . $where;
         $p = [];
-        if ($id !== null) { $sqlInsumos .= ' AND id = ?'; $p[] = $id; }
-        $filas = Db::todos($sqlInsumos . ' ORDER BY id', $p);
+        if ($id !== null) { $sqlInsumos .= ' AND i.id = ?'; $p[] = $id; }
+        $filas = Db::todos($sqlInsumos . ' ORDER BY i.id', $p);
         $sql = 'SELECT c.insumo_id, c.fecha, c.cantidad, c.unidad, u.nombre AS usuario
             FROM compras c LEFT JOIN usuarios u ON u.id = c.registrado_por
             WHERE c.eliminado_en IS NULL AND c.id IN (SELECT MAX(id) FROM compras WHERE eliminado_en IS NULL GROUP BY insumo_id)';
@@ -111,6 +140,7 @@ final class Inventario
         return [
             'nombre' => $b['nombre'], 'tipo' => $b['tipo'], 'unidad' => $b['unidad'], 'stock' => $b['stock'],
             'stock_referencia' => $b['stockReferencia'], 'costo' => $b['costo'], 'surtidor_id' => $b['surtidorId'],
+            'tipo_bebida_id' => $b['tipoBebidaId'] ?? null, 'tamano' => ($b['tamano'] ?? '') === '' ? null : $b['tamano'],
         ];
     }
 
@@ -160,7 +190,7 @@ final class Inventario
 
         $r->post('/api/insumos', function (Request $req) {
             Auth::rol($req, 'cocina');
-            $b = Z::validar(self::insumoSchema(), $req->body);
+            $b = self::validarInsumo($req->body);
             self::revisarSurtidor($b['surtidorId']);
             $anterior = Db::uno('SELECT id, eliminado_en FROM insumos WHERE nombre = ? LIMIT 1', [$b['nombre']]);
             if ($anterior) {
@@ -181,7 +211,7 @@ final class Inventario
             $id = Z::idUrl($p);
             $actual = Db::uno('SELECT * FROM insumos WHERE id = ? AND eliminado_en IS NULL', [$id]);
             if (!$actual) throw new HttpError(404, 'Insumo no encontrado');
-            $b = Z::validar(self::insumoSchema(), array_replace(self::aInsumo($actual), $req->datos()));
+            $b = self::validarInsumo(array_replace(self::aInsumo($actual), $req->datos()));
             self::revisarSurtidor($b['surtidorId']);
             if (Db::valor('SELECT id FROM insumos WHERE nombre = ? AND id <> ? LIMIT 1', [$b['nombre'], $id]) !== null) {
                 throw new HttpError(409, 'Ya existe un insumo con ese nombre');
@@ -304,14 +334,15 @@ final class Inventario
                     $n = $b['nuevoInsumo'];
                     $ins = Db::uno('SELECT * FROM insumos WHERE nombre = ? LIMIT 1 FOR UPDATE', [$n['nombre']]);
                     if ($ins && !empty($ins['eliminado_en'])) {
-                        Db::ejecutar('UPDATE insumos SET eliminado_en = NULL, tipo = ?, unidad = ? WHERE id = ?',
-                            [$n['tipo'], ($n['unidad'] ?? '') ?: $b['unidad'], $ins['id']]);
+                        Db::ejecutar('UPDATE insumos SET eliminado_en = NULL, tipo = ?, unidad = ?, tipo_bebida_id = ?, tamano = ? WHERE id = ?',
+                            [$n['tipo'], ($n['unidad'] ?? '') ?: $b['unidad'], $n['tipoBebidaId'] ?? null, ($n['tamano'] ?? '') === '' ? null : $n['tamano'], $ins['id']]);
                         $ins = Db::uno('SELECT * FROM insumos WHERE id = ?', [$ins['id']]);
                     }
                     if (!$ins) {
                         $nid = Db::insertar('insumos', [
                             'nombre' => $n['nombre'], 'tipo' => $n['tipo'], 'unidad' => ($n['unidad'] ?? '') ?: $b['unidad'],
                             'stock' => 0, 'stock_referencia' => 0,
+                            'tipo_bebida_id' => $n['tipoBebidaId'] ?? null, 'tamano' => ($n['tamano'] ?? '') === '' ? null : $n['tamano'],
                         ]);
                         $ins = Db::uno('SELECT * FROM insumos WHERE id = ?', [$nid]);
                         $nuevo = true;
@@ -366,6 +397,17 @@ final class Inventario
                 Bitacora::registrar($req, "Restauró la compra de " . Z::jsNum(Fmt::num($c['cantidad'])) . " {$c['unidad']} de {$c['insumo_nombre']} (#$id)");
             });
             return self::aCompra(Db::uno(self::COMPRAS . ' WHERE c.id = ? LIMIT 1', [$id]));
+        });
+
+        // Costo invertido (suma de compras, sin anuladas ni archivadas) por categoría y en total.
+        $r->get('/api/inventario/totales', function (Request $req) {
+            Auth::rol($req, 'cocina');
+            $por = ['insumo' => 0, 'salsa' => 0, 'bebida' => 0];
+            foreach (Db::todos('SELECT i.tipo, COALESCE(SUM(c.costo), 0) AS total FROM compras c JOIN insumos i ON i.id = c.insumo_id
+                WHERE c.eliminado_en IS NULL AND c.archivado_en IS NULL AND i.eliminado_en IS NULL GROUP BY i.tipo') as $f) {
+                $por[$f['tipo']] = Fmt::num($f['total']) ?? 0;
+            }
+            return ['insumos' => $por['insumo'], 'salsas' => $por['salsa'], 'bebidas' => $por['bebida'], 'total' => Fmt::num(array_sum($por))];
         });
 
         // r.use(['/insumos', '/surtidores', '/compras'], requireRole('cocina')): el resto de esas rutas pide rol antes del 404.

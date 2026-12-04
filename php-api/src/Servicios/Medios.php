@@ -59,7 +59,7 @@ final class Medios
         return [$m, self::TIPOS[$mime]];
     }
 
-    /** Ruta pública de la multimedia ('combo', 'promocion' o 'plato'); la versión rompe la caché al cambiarla. */
+    /** Ruta pública de la multimedia ('combo', 'promocion', 'plato' o 'tipo-bebida'); la versión rompe la caché al cambiarla. */
     public static function url(string $tipo, int $id, mixed $version): string
     {
         return "/api/public/medios/$tipo/$id?v=" . (int) $version;

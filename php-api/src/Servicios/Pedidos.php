@@ -120,14 +120,28 @@ final class Pedidos
         return $v;
     }
 
+    /** Máximo de unidades de un mismo ítem. */
+    public const CANTIDAD_MAX = 50;
+
+    /** Cantidad del ítem: entero de 1 a CANTIDAD_MAX (1 si no viene). */
+    private static function cantidad(array $c, array $path): int
+    {
+        if (!array_key_exists('cantidad', $c)) return 1;
+        $n = $c['cantidad'];
+        if (!is_int($n) || $n < 1 || $n > self::CANTIDAD_MAX) V::fallo('La cantidad debe ser un número entero entre 1 y ' . self::CANTIDAD_MAX, [...$path, 'cantidad']);
+        return $n;
+    }
+
     /** ItemSchema */
     private static function validarItem(mixed $c, array $path): array
     {
         $c = self::objeto($c, true, $path);
+        $cantidad = self::cantidad($c, $path);
         if (array_key_exists('comboId', $c)) {
             // Un combo se pide por su id: precio y componentes los pone el servidor. No lleva extras, salsas ni exclusiones.
             return [
                 'comboId' => self::enteroPositivo($c['comboId'], true, [...$path, 'comboId'], 'Falta el combo'),
+                'cantidad' => $cantidad,
                 'extras' => [], 'salsas' => [], 'sin' => [],
                 'nota' => array_key_exists('nota', $c) ? self::texto($c['nota'], true, [...$path, 'nota'], 300) : '',
             ];
@@ -135,6 +149,7 @@ final class Pedidos
         $out = [
             'platoId' => self::enteroPositivo($c['platoId'] ?? null, array_key_exists('platoId', $c), [...$path, 'platoId'], 'Falta el plato'),
             'varianteId' => self::enteroPositivo($c['varianteId'] ?? null, array_key_exists('varianteId', $c), [...$path, 'varianteId'], 'Elige el tamaño'),
+            'cantidad' => $cantidad,
         ];
         $extras = self::lista($c, 'extras', [...$path, 'extras'], 20);
         foreach ($extras as $i => $e) $extras[$i] = self::enteroPositivo($e, true, [...$path, 'extras', $i]);
@@ -198,10 +213,10 @@ final class Pedidos
                 // el combo se valida contra la base: vigente (activo, dentro de su fecha límite y con Promociones encendido)
                 $combo = $combos[$c['comboId']] ??= Combos::paraPedido($c['comboId']);
                 if (!$combo) throw new HttpError(400, 'Hay un combo que ya no está disponible');
-                $total += $combo['precio'];
+                $total += $combo['precio'] * $c['cantidad'];
                 $out[] = [
                     'plato_id' => null, 'categoria' => null, 'variante_id' => null, 'nombre' => $combo['nombre'], 'emoji' => '🎁',
-                    'variante' => 'Combo', 'precio_unitario' => $combo['precio'], 'nota' => $c['nota'] !== '' ? $c['nota'] : null,
+                    'variante' => 'Combo', 'precio_unitario' => $combo['precio'], 'cantidad' => $c['cantidad'], 'nota' => $c['nota'] !== '' ? $c['nota'] : null,
                     'extras' => [], 'salsas' => [], 'sin' => [], 'combo_id' => $combo['id'], 'componentes' => $combo['componentes'],
                 ];
                 continue;
@@ -235,10 +250,10 @@ final class Pedidos
             $precio = $v['precio'];
             foreach ($extras as $e) $precio += $e['precio'];
             $precio = Fmt::num($precio);
-            $total += $precio;
+            $total += $precio * $c['cantidad'];
             $out[] = [
                 'plato_id' => $p['id'], 'categoria' => $p['categoria'], 'variante_id' => $v['id'], 'nombre' => $p['nombre'], 'emoji' => $p['emoji'] ?? null,
-                'variante' => $v['nombre'], 'precio_unitario' => $precio, 'nota' => $c['nota'] !== '' ? $c['nota'] : null,
+                'variante' => $v['nombre'], 'precio_unitario' => $precio, 'cantidad' => $c['cantidad'], 'nota' => $c['nota'] !== '' ? $c['nota'] : null,
                 'extras' => $extras, 'salsas' => $salsas, 'sin' => $sin,
             ];
         }
@@ -322,7 +337,7 @@ final class Pedidos
             $itemId = Db::insertar('pedido_items', [
                 'pedido_id' => $pedidoId, 'plato_id' => $it['plato_id'], 'variante_id' => $it['variante_id'],
                 'nombre' => $it['nombre'], 'emoji' => $it['emoji'], 'variante' => $it['variante'],
-                'precio_unitario' => $it['precio_unitario'], 'nota' => $it['nota'], 'combo_id' => $it['combo_id'] ?? null,
+                'precio_unitario' => $it['precio_unitario'], 'cantidad' => $it['cantidad'] ?? 1, 'nota' => $it['nota'], 'combo_id' => $it['combo_id'] ?? null,
             ]);
             // copia de lo que lleva el combo al momento del pedido (la cocina ve qué preparar aunque luego cambie el combo)
             foreach ($it['componentes'] ?? [] as $c) {
@@ -372,6 +387,11 @@ final class Pedidos
             $sin = Db::todos("SELECT * FROM pedido_item_sin WHERE item_id IN ($in)", $iid);
             $combo = Db::todos("SELECT * FROM pedido_item_combo WHERE item_id IN ($in) ORDER BY id", $iid);
         }
+        $pagos = [];
+        foreach (Db::todos('SELECT pp.pedido_id, pp.metodo_pago, pp.monto, m.nombre FROM pedido_pagos pp
+            LEFT JOIN metodos_pago m ON m.codigo = pp.metodo_pago WHERE pp.pedido_id IN (' . Db::marcas($pid) . ') ORDER BY pp.id', $pid) as $f) {
+            $pagos[(int) $f['pedido_id']][] = ['metodoPago' => ['codigo' => $f['metodo_pago'], 'nombre' => $f['nombre']], 'monto' => Fmt::num($f['monto'])];
+        }
         $porItem = function (array $filas): array {
             $r = [];
             foreach ($filas as $f) $r[(int) $f['item_id']][] = $f;
@@ -387,7 +407,7 @@ final class Pedidos
             $itemsDe[(int) $i['pedido_id']][] = [
                 'id' => $id, 'platoId' => self::intOrNull($i['plato_id']), 'nombre' => $i['nombre'], 'emoji' => $i['emoji'] ?? null,
                 'variante' => $i['variante'], 'varianteId' => self::intOrNull($i['variante_id'] ?? null),
-                'precioUnitario' => Fmt::num($i['precio_unitario']), 'nota' => $i['nota'] ?? '',
+                'precioUnitario' => Fmt::num($i['precio_unitario']), 'cantidad' => (int) ($i['cantidad'] ?? 1), 'nota' => $i['nota'] ?? '',
                 'extras' => array_map(fn($e) => [
                     'id' => self::intOrNull($e['extra_id']), 'nombre' => $e['nombre'], 'precio' => Fmt::num($e['precio']),
                 ], $extras[$id] ?? []),
@@ -429,6 +449,7 @@ final class Pedidos
             'estado' => $p['estado'],
             'pagoEstado' => $p['pago_estado'],
             'metodoPago' => $p['metodo_pago'] ? ['codigo' => $p['metodo_pago'], 'nombre' => $p['metodo_nombre']] : null,
+            'pagos' => $pagos[(int) $p['id']] ?? [],
             'pagadoEn' => Fmt::iso($p['pagado_en'] ?? null),
             'cobradoPor' => $p['cobrado_por'] ? ['id' => (int) $p['cobrado_por'], 'nombre' => $p['cobrador_nombre']] : null,
             'items' => $itemsDe[(int) $p['id']] ?? [],
@@ -503,6 +524,8 @@ final class Pedidos
             $v = null;
             foreach ($p['variantes'] as $x) if ($varianteId !== null && $x['id'] === (int) $varianteId) { $v = $x; break; }
             if (!$v) foreach ($p['variantes'] as $x) if ($x['nombre'] === $variante) { $v = $x; break; }
+            // bebida a la venta: el tamaño está ligado a un insumo-bebida y gasta 1 und por unidad vendida
+            if ($v && ($v['insumoId'] ?? null) !== null) $dec($porId[$v['insumoId']] ?? null, $veces, 'und');
             $m = $v['multiplicador'] ?? 1;
             foreach ($p['ingredientes'] as $ing) {
                 if (!isset($quitados[$ing['nombre']])) $dec($porId[$ing['insumoId']] ?? null, $ing['cantidad'] * $m * $veces, $ing['unidad']);
@@ -511,19 +534,20 @@ final class Pedidos
 
         foreach ($items as $it) {
             $itId = (int) $it['id'];
+            $n = max(1, (int) ($it['cantidad'] ?? 1)); // unidades del ítem: todo lo de abajo se multiplica
             $p = $it['plato_id'] !== null ? ($platos[(int) $it['plato_id']] ?? null) : null;
             if ($p) {
                 $quitados = [];
                 foreach ($sin as $s) if ((int) $s['item_id'] === $itId) $quitados[$s['ingrediente']] = true;
-                $dosis($p, $it['variante_id'], $it['variante'], $quitados, 1);
+                $dosis($p, $it['variante_id'], $it['variante'], $quitados, $n);
             }
-            // un combo gasta lo de cada uno de sus platos × la cantidad que lleva
+            // un combo gasta lo de cada uno de sus platos × la cantidad que lleva × las unidades del combo
             foreach ($componentes as $c) {
-                if ((int) $c['item_id'] === $itId) $dosis($platos[(int) $c['plato_id']] ?? null, $c['variante_id'], $c['variante'], [], (int) $c['cantidad']);
+                if ((int) $c['item_id'] === $itId) $dosis($platos[(int) $c['plato_id']] ?? null, $c['variante_id'], $c['variante'], [], (int) $c['cantidad'] * $n);
             }
-            foreach ($salsas as $s) if ((int) $s['item_id'] === $itId) $dec($porNombre[$s['salsa']] ?? null, 15, 'g');
+            foreach ($salsas as $s) if ((int) $s['item_id'] === $itId) $dec($porNombre[$s['salsa']] ?? null, 15 * $n, 'g');
             foreach ($extras as $e) {
-                if ((int) $e['item_id'] === $itId) $dec($e['insumo_id'] !== null ? ($porId[(int) $e['insumo_id']] ?? null) : null, (float) $e['cantidad'], $e['unidad']);
+                if ((int) $e['item_id'] === $itId) $dec($e['insumo_id'] !== null ? ($porId[(int) $e['insumo_id']] ?? null) : null, (float) $e['cantidad'] * $n, $e['unidad']);
             }
         }
         return $total;
