@@ -52,7 +52,7 @@ describe('Fase 2 · menú público', () => {
     const res = await request(app).get('/api/menu').expect(200);
     const burger = res.body.find(p => p.nombre === 'Hamburguesa');
     expect(burger).toMatchObject({ emoji: '🍔', categoria: 'Hamburguesas', imagenUrl: null });
-    expect(burger.variantes[0]).toEqual({ id: expect.any(Number), nombre: 'Sencilla', precio: 14000, precioPromo: null });
+    expect(burger.variantes[0]).toEqual({ id: expect.any(Number), nombre: 'Sencilla', precio: 14000, precioPromo: null, pizzaTamanoId: null });
     expect(burger.ingredientes).toEqual(['Pan', 'Carne', 'Queso', 'Tomate', 'Lechuga']);
     expect(burger.salsas).toEqual(['Ketchup', 'Mayonesa', 'Mostaza']);
     expect(burger.extras).toContainEqual({ id: expect.any(Number), nombre: 'Papas pequeña', precio: 3000, grupo: 'papas' });

@@ -52,30 +52,13 @@ describe('Reiniciar reportes: borra de verdad y todo queda en cero', () => {
   });
 });
 
-describe('Facturas: archivar todo', () => {
-  it('exige cocina y la confirmación', async () => {
-    await send(ana, 'post', '/api/admin/archivar-facturas', { confirmar: 'ARCHIVAR' }).expect(403);
-    await request(app).post('/api/admin/archivar-facturas').send({ confirmar: 'ARCHIVAR' }).expect(403);
-    await send(admin, 'post', '/api/admin/archivar-facturas', {}).expect(400);
-    await send(admin, 'post', '/api/admin/archivar-facturas', { confirmar: 'archivar' }).expect(400);
-    expect((await db('pedidos').whereNotNull('facturas_archivado_en').count({ n: '*' }).first()).n).toBe(0);
-  });
-
-  it('deja la lista vacía sin borrar ningún pedido ni tocar los reportes', async () => {
+describe('Facturas: nada se archiva', () => {
+  it('ya no existe archivar-facturas y la lista muestra todas las facturas', async () => {
+    await send(admin, 'post', '/api/admin/archivar-facturas', { confirmar: 'ARCHIVAR' }).expect(404);
     const nuevo = (await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 4', items: [item()] }).expect(201)).body.pedido;
-    const total = (await db('pedidos').count({ n: '*' }).first()).n;
-    const reportesAntes = (await admin.get('/api/reportes/ventas').expect(200)).body;
-
-    const r = await send(admin, 'post', '/api/admin/archivar-facturas', { confirmar: 'ARCHIVAR' }).expect(200);
-    expect(r.body).toMatchObject({ ok: true, facturas: total });
-
-    expect((await admin.get('/api/facturas').expect(200)).body).toMatchObject({ total: 0, facturas: [] });
-    expect((await db('pedidos').count({ n: '*' }).first()).n).toBe(total);
-    expect(await db('pedidos').where({ id: nuevo.id }).first()).toBeTruthy();
-    // Archivar facturas no toca los reportes
-    expect((await admin.get('/api/reportes/ventas').expect(200)).body).toEqual(reportesAntes);
-    // Un pedido nuevo vuelve a aparecer en la lista
-    const otro = (await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 5', items: [item()] }).expect(201)).body.pedido;
-    expect((await admin.get('/api/facturas').expect(200)).body.facturas.map(f => f.id)).toEqual([otro.id]);
+    expect((await admin.get('/api/facturas').expect(200)).body.facturas.map(f => f.id)).toContain(nuevo.id);
+    // una factura con la marca vieja (columna conservada) igual aparece
+    await db('pedidos').where({ id: nuevo.id }).update({ facturas_archivado_en: db.fn.now() });
+    expect((await admin.get('/api/facturas').expect(200)).body.facturas.map(f => f.id)).toContain(nuevo.id);
   });
 });

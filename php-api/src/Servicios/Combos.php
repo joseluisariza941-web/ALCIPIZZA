@@ -59,6 +59,9 @@ final class Combos
                 $componentes[] = [
                     'platoId' => (int) $c['plato_id'], 'varianteId' => (int) $c['variante_id'], 'cantidad' => $cant,
                     'nombre' => $p['nombre'] ?? 'Plato no disponible', 'variante' => $v['nombre'] ?? null, 'emoji' => $p['emoji'] ?? null,
+                    // para personalizar el plato al pedirlo (`sin` y `salsas` del componente)
+                    'ingredientes' => array_map(fn($i) => $i['nombre'], $p['ingredientes'] ?? []),
+                    'salsas' => Pizzas::esCategoria($p['categoria'] ?? null) ? [] : array_map(fn($s) => $s['nombre'], $p['salsas'] ?? []),
                 ];
             }
             $precio = Fmt::num($f['precio']);

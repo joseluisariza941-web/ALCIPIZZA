@@ -11,7 +11,7 @@ beforeAll(async () => {
   admin = await entrarComo(app, 'admin');
   ana = await entrarComo(app, 'ana');
   const menu = (await request(app).get('/api/menu')).body;
-  pizza = menu.find(p => p.nombre === 'Pizza');
+  pizza = menu.find(p => p.nombre === 'Hamburguesa'); // 2 × 14.000 = 28.000
   coca = menu.find(p => p.nombre === 'Coca-Cola');
 });
 afterAll(async () => {
@@ -19,9 +19,9 @@ afterAll(async () => {
   await db.destroy();
 });
 
-/** Pedido de mesera con una pizza grande (28.000) y una Coca-Cola (2.000) = 30.000. */
+/** Pedido de mesera con dos hamburguesas (28.000) y una Coca-Cola (2.000) = 30.000. */
 const pedido = async () => (await send(ana, 'post', '/api/pedidos', {
-  destino: 'Mesa 1', items: [{ platoId: pizza.id, varianteId: pizza.variantes[2].id }, { platoId: coca.id, varianteId: coca.variantes[0].id }],
+  destino: 'Mesa 1', items: [{ platoId: pizza.id, varianteId: pizza.variantes[0].id, cantidad: 2 }, { platoId: coca.id, varianteId: coca.variantes[0].id }],
 }).expect(201)).body.pedido;
 
 describe('Pago mixto', () => {

@@ -139,7 +139,7 @@ describe('Fase 2 · platos', () => {
     const res = await admin.get('/api/admin/platos').expect(200);
     expect(res.body.find(p => p.nombre === 'Pepsi').activo).toBe(false);
     const pizza = res.body.find(p => p.nombre === 'Pizza');
-    expect(pizza.variantes[0]).toEqual({ id: expect.any(Number), nombre: 'Porción', precio: 6000, multiplicador: 0.15, insumoId: null });
+    expect(pizza.variantes[0]).toEqual({ id: expect.any(Number), nombre: 'Porción', precio: 6000, multiplicador: 0.15, insumoId: null, pizzaTamanoId: null });
     expect(pizza.ingredientes).toContainEqual({ insumoId: await insumoId('Masa pizza'), nombre: 'Masa pizza', cantidad: 300, unidad: 'g', unidadInsumo: 'kg' });
     expect(pizza.salsas).toContainEqual({ insumoId: await insumoId('Ketchup'), nombre: 'Ketchup' });
     await db('platos').where({ nombre: 'Pepsi' }).update({ activo: true });
@@ -260,8 +260,8 @@ describe('Fase 2 · platos', () => {
     }).expect(200);
     expect(res.body.nombre).toBe('Burrito XL');
     expect(res.body.variantes).toEqual([
-      { id: normal.id, nombre: 'Normal', precio: 16000, multiplicador: 1, insumoId: null },
-      { id: expect.any(Number), nombre: 'Familiar', precio: 30000, multiplicador: 2, insumoId: null },
+      { id: normal.id, nombre: 'Normal', precio: 16000, multiplicador: 1, insumoId: null, pizzaTamanoId: null },
+      { id: expect.any(Number), nombre: 'Familiar', precio: 30000, multiplicador: 2, insumoId: null, pizzaTamanoId: null },
     ]);
     expect(res.body.ingredientes).toEqual([{ insumoId: await insumoId('Tortilla'), nombre: 'Tortilla', cantidad: 2, unidad: null, unidadInsumo: 'und' }]);
     expect(res.body.salsas).toEqual([]);
@@ -341,8 +341,8 @@ describe('Fase 2 · reportes', () => {
     const pizza = menu.find(p => p.nombre === 'Pizza');
     const coca = menu.find(p => p.nombre === 'Coca-Cola');
     const crear = async items => (await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 1', items }).expect(201)).body.pedido;
-    const p1 = await crear([{ platoId: pizza.id, varianteId: pizza.variantes[2].id }, { platoId: coca.id, varianteId: coca.variantes[0].id }]);
-    const p2 = await crear([{ platoId: pizza.id, varianteId: pizza.variantes[2].id }]);
+    const p1 = await crear([{ platoId: pizza.id, varianteId: pizza.variantes.find(v => v.nombre === 'Mediana').id }, { platoId: coca.id, varianteId: coca.variantes[0].id }]);
+    const p2 = await crear([{ platoId: pizza.id, varianteId: pizza.variantes.find(v => v.nombre === 'Mediana').id }]);
     const p3 = await crear([{ platoId: coca.id, varianteId: coca.variantes[0].id }]);
     await send(ana, 'post', `/api/pedidos/${p1.id}/pago`, { metodoPago: 'ef' }).expect(200);
     await send(ana, 'post', `/api/pedidos/${p2.id}/pago`, { metodoPago: 'nq' }).expect(200);
@@ -354,20 +354,20 @@ describe('Fase 2 · reportes', () => {
     }).expect(201);
 
     const res = await admin.get('/api/reportes/ventas').expect(200);
-    expect(res.body.total).toBe(28000 + 2000 + 28000 + 2000);
+    expect(res.body.total).toBe(37000 + 2000 + 37000 + 2000);
     expect(res.body.pedidos).toBe(3);
     expect(res.body.porPlato).toEqual([
-      { nombre: 'Pizza', cantidad: 2, total: 56000 },
+      { nombre: 'Pizza', cantidad: 2, total: 74000 },
       { nombre: 'Coca-Cola', cantidad: 2, total: 4000 },
     ]);
-    expect(res.body.porMetodo).toEqual(expect.arrayContaining([{ metodo: 'Efectivo', total: 32000 }, { metodo: 'Nequi', total: 28000 }]));
+    expect(res.body.porMetodo).toEqual(expect.arrayContaining([{ metodo: 'Efectivo', total: 41000 }, { metodo: 'Nequi', total: 37000 }]));
     expect(res.body.porDia).toHaveLength(1);
-    expect(res.body.porDia[0]).toEqual({ fecha: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), total: 60000 });
+    expect(res.body.porDia[0]).toEqual({ fecha: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), total: 78000 });
     expect(res.body.compras).toBe(8000);
-    expect(res.body).toMatchObject({ cobrado: 58000, porCobrar: 2000, comprasWeb: 1 });
+    expect(res.body).toMatchObject({ cobrado: 76000, porCobrar: 2000, comprasWeb: 1 });
     // rango en AAAA-MM-DD (hora de Bogotá), "hasta" inclusivo
     const dia = res.body.porDia[0].fecha;
-    expect((await admin.get(`/api/reportes/ventas?desde=${dia}&hasta=${dia}`).expect(200)).body.total).toBe(60000);
+    expect((await admin.get(`/api/reportes/ventas?desde=${dia}&hasta=${dia}`).expect(200)).body.total).toBe(78000);
     const viejo = (await admin.get('/api/reportes/ventas?desde=2020-01-01&hasta=2020-01-31').expect(200)).body;
     expect(viejo).toMatchObject({ total: 0, pedidos: 0, cobrado: 0, porCobrar: 0, comprasWeb: 0, compras: 0, porDia: [] });
   });

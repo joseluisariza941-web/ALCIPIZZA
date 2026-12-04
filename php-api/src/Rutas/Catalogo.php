@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Alci\Rutas;
 
 use Alci\Core\{Auth, Db, HttpError, Request, Respuesta, Router};
-use Alci\Servicios\{Bitacora, Esquema as Z, Menu, TiposBebida, Unidades};
+use Alci\Servicios\{Bitacora, Esquema as Z, Menu, Pizzas, TiposBebida, Unidades};
 
 /** Administración del catálogo: platos y extras (rol cocina). Igual que routes/catalogo.js (montado en /api/admin). */
 final class Catalogo
@@ -183,7 +183,7 @@ final class Catalogo
         foreach ($mantener as $vid) Db::actualizar('plato_variantes', ['nombre' => "__tmp_$vid"], 'id = ?', [$vid]);
         foreach ($b['variantes'] as $orden => $v) {
             $datos = ['nombre' => $v['nombre'], 'precio' => $v['precio'], 'multiplicador' => $v['multiplicador'], 'orden' => $orden,
-                'insumo_id' => !empty($v['insumoId']) ? $v['insumoId'] : null];
+                'insumo_id' => !empty($v['insumoId']) ? $v['insumoId'] : null, 'pizza_tamano_id' => $v['pizzaTamanoId'] ?? null];
             if (!empty($v['id']) && in_array($v['id'], $mantener, true)) Db::actualizar('plato_variantes', $datos, 'id = ?', [$v['id']]);
             else Db::insertar('plato_variantes', ['plato_id' => $id, ...$datos]);
         }
@@ -199,6 +199,18 @@ final class Catalogo
         Db::ejecutar('DELETE FROM plato_extras WHERE plato_id = ?', [$id]);
         foreach (array_unique($b['extras']) as $e) Db::insertar('plato_extras', ['plato_id' => $id, 'extra_id' => $e]);
         return $id;
+    }
+
+    /**
+     * Los tipos de pizza (categoría Pizzas) no editan sus tamaños: el precio y el consumo salen del tamaño (Pizzas) y
+     * no llevan salsas. Antes de validar solo se asegura que el cuerpo traiga una lista de tamaños para el esquema.
+     */
+    private static function cuerpoPlato(mixed $body): mixed
+    {
+        if (is_array($body) && is_string($body['categoria'] ?? null) && Pizzas::esCategoria($body['categoria'])) {
+            $body['variantes'] = [['nombre' => 'Tamaño', 'precio' => 0]];
+        }
+        return $body;
     }
 
     private static function platoAdmin(int $id): array
@@ -235,8 +247,9 @@ final class Catalogo
 
         $r->post('/api/admin/platos', function (Request $req) {
             Auth::rol($req, 'cocina');
-            $b = Z::validar(self::platoSchema(), $req->body);
+            $b = Z::validar(self::platoSchema(), self::cuerpoPlato($req->body));
             $id = Db::tx(function () use ($req, $b) {
+                if (Pizzas::esCategoria($b['categoria'])) $b = Pizzas::imponer($b, null);
                 self::revisarReferencias($b);
                 $nuevo = self::guardarPlato(null, $b);
                 Bitacora::registrar($req, "Creó el plato {$b['nombre']}");
@@ -249,8 +262,9 @@ final class Catalogo
             Auth::rol($req, 'cocina');
             $id = Z::idUrl($p);
             if (Db::valor('SELECT id FROM platos WHERE id = ?', [$id]) === null) throw new HttpError(404, 'Plato no encontrado');
-            $b = Z::validar(self::platoSchema(), $req->body);
+            $b = Z::validar(self::platoSchema(), self::cuerpoPlato($req->body));
             Db::tx(function () use ($req, $b, $id) {
+                if (Pizzas::esCategoria($b['categoria'])) $b = Pizzas::imponer($b, $id);
                 self::revisarReferencias($b, $id);
                 self::guardarPlato($id, $b);
                 Bitacora::registrar($req, "Editó el plato {$b['nombre']}");

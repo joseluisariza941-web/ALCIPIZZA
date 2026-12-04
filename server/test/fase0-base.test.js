@@ -27,7 +27,8 @@ describe('Fase 0 · base de datos y API', () => {
     expect(res.body).toHaveLength(8);
     const pizza = res.body.find(p => p.nombre === 'Pizza');
     expect(pizza.categoria).toBe('Pizzas');
-    expect(pizza.variantes.map(v => v.precio)).toEqual([6000, 16000, 28000, 38000]);
+    // sus tamaños propios (6000, 16000, 38000) más los de la carta (Personal, Mediana, Familiar con el precio del tamaño)
+    expect(pizza.variantes.map(v => v.precio).sort((a, b) => a - b)).toEqual([6000, 16000, 22000, 37000, 38000, 47000]);
   });
 
   it('crea los tres usuarios iniciales con la clave cifrada y cambio obligatorio', async () => {
