@@ -1,5 +1,5 @@
 // Lógica pura del pedido de la mesera: carrito, validación y cuerpo para la API.
-import { celularValido, normalizarCelular, itemDeCombo } from '../cliente/carrito.js';
+import { celularValido, normalizarCelular, itemDeCombo, limitarCantidad, totalCarrito as totalLineas } from '../cliente/carrito.js';
 
 /**
  * @typedef {{ id:number, nombre:string, precio:number }} Variante
@@ -17,11 +17,12 @@ export const esBebida = p => p.categoria === 'Bebidas';
 /**
  * Ítem del carrito a partir de lo elegido en el modal (como addM() original).
  * @param {Plato} plato
- * @param {{varianteId:number, extras:number[], sin:string[], salsas:string[], nota:string}} sel
+ * @param {{varianteId:number, extras:number[], sin:string[], salsas:string[], nota:string, cantidad?:number}} sel
  * @param {boolean} [todo] "Pedir con todo": no quita nada y lleva todas las salsas del plato
  * @returns {ItemCarrito}
  */
 export function itemDesdeSeleccion(plato, sel, todo = false) {
+  const cantidad = limitarCantidad(sel.cantidad ?? 1);
   const v = plato.variantes.find(x => x.id === sel.varianteId) || plato.variantes[0];
   const extras = (plato.extras || []).filter(e => sel.extras.includes(e.id)).map(({ id, nombre, precio }) => ({ id, nombre, precio }));
   return {
@@ -30,12 +31,12 @@ export function itemDesdeSeleccion(plato, sel, todo = false) {
     extras,
     sin: todo ? [] : [...sel.sin],
     salsas: todo ? [...(plato.salsas || [])] : [...sel.salsas],
-    nota: (sel.nota || '').trim(),
+    nota: (sel.nota || '').trim(), cantidad,
   };
 }
 
 /** @param {{precio:number}[]} cart */
-export const totalCarrito = cart => cart.reduce((a, c) => a + c.precio, 0);
+export const totalCarrito = cart => totalLineas(cart);
 
 /** Mesas 1..n y domicilio. @param {number} mesas */
 export const opcionesDestino = mesas => [...Array(Number(mesas) || 0)].map((_, i) => 'Mesa ' + (i + 1)).concat('Domicilio');
@@ -71,7 +72,7 @@ export function cuerpoPedido(cart, d) {
     }
   }
   if ((d.celular || '').trim()) body.celular = normalizarCelular(d.celular);
-  body.items = cart.map(c => c.comboId ? { comboId: c.comboId, nota: c.nota || '' } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras.map(e => e.id), salsas: c.salsas, sin: c.sin, nota: c.nota }));
+  body.items = cart.map(c => c.comboId ? { comboId: c.comboId, cantidad: limitarCantidad(c.cantidad ?? 1), nota: c.nota || '' } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras.map(e => e.id), salsas: c.salsas, sin: c.sin, nota: c.nota, cantidad: limitarCantidad(c.cantidad ?? 1) }));
   return body;
 }
 
@@ -81,14 +82,14 @@ export function cuerpoPedido(cart, d) {
  */
 export function carritoDesdePedido(pedido, menu) {
   return pedido.items.map(it => {
-    if (it.comboId) return { ...itemDeCombo({ id: it.comboId, nombre: it.nombre, precio: it.precioUnitario || 0, componentes: it.componentes }), nota: it.nota || '' };
+    if (it.comboId) return { ...itemDeCombo({ id: it.comboId, nombre: it.nombre, precio: it.precioUnitario || 0, componentes: it.componentes }, it.cantidad ?? 1), nota: it.nota || '' };
     const plato = menu.find(p => p.id === it.platoId);
     const v = plato?.variantes.find(x => x.nombre === it.variante);
     const extras = (it.extras || []).map(({ id, nombre, precio }) => ({ id, nombre, precio }));
     return {
       platoId: it.platoId, varianteId: v?.id ?? null, nombre: it.nombre, emoji: it.emoji, variante: it.variante,
       precio: v ? v.precio + extras.reduce((a, e) => a + e.precio, 0) : it.precioUnitario,
-      extras, sin: [...(it.sin || [])], salsas: [...(it.salsas || [])], nota: it.nota || '',
+      extras, sin: [...(it.sin || [])], salsas: [...(it.salsas || [])], nota: it.nota || '', cantidad: limitarCantidad(it.cantidad ?? 1),
     };
   });
 }

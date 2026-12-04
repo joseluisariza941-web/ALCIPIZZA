@@ -6,7 +6,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Shell from '../components/Shell.jsx';
 import { carritoDesdePedido, cuerpoPedido, validarPedido } from '../personal/carrito.js';
-import { itemDeCombo } from '../cliente/carrito.js';
+import { agregarItem, itemDeCombo } from '../cliente/carrito.js';
 import CombosMenu from '../components/CombosMenu.jsx';
 import PromoCarrusel, { accionCarrusel } from '../components/PromoCarrusel.jsx';
 import CobroModal from '../personal/CobroModal.jsx';
@@ -100,7 +100,7 @@ export default function MeseraPage() {
     },
   };
 
-  const agregarCombo = combo => { setCart(c => [...c, itemDeCombo(combo)]); aviso('Combo agregado', 'exito'); };
+  const agregarCombo = (combo, cantidad = 1) => { setCart(c => agregarItem(c, itemDeCombo(combo, cantidad))); aviso('Combo agregado', 'exito'); };
   const alCarrusel = item => {
     const a = accionCarrusel(item, { combos, platos: menu });
     if (a.tipo === 'combo') agregarCombo(a.combo);
@@ -130,7 +130,7 @@ export default function MeseraPage() {
       </div>
 
       {modal?.tipo === 'pick' && <Personalizar plato={modal.plato} onCerrar={() => setModal(null)}
-        onAgregar={item => { setCart([...cart, item]); setModal(null); }} />}
+        onAgregar={item => { setCart(agregarItem(cart, item)); setModal(null); }} />}
       {modal?.tipo === 'conf' && <Confirmar cart={cart} datos={datos} enviando={enviando} onConfirmar={confirmar} onVolver={() => setModal(null)} />}
       {modal?.tipo === 'cobrar' && <CobroModal o={modal.pedido} pagos={cfg.pagos} puntos={cfg.puntos} onCobrado={cargarPedidos} onCerrar={() => setModal(null)} />}
       {modal?.tipo === 'recibo' && <Recibo o={modal.pedido} config={cfg.config} pagos={cfg.pagos} onCerrar={() => setModal(null)} />}

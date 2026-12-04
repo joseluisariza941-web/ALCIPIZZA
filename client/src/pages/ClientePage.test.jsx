@@ -100,7 +100,7 @@ describe('ClientePage · menú y personalización', () => {
     montar();
     const card = (await screen.findByRole('heading', { name: 'Coca-Cola' })).closest('.card');
     expect(within(card).queryByText('Lleva')).not.toBeInTheDocument();
-    await user.click(within(card).getByRole('button', { name: 'Elegir y personalizar' }));
+    await user.click(within(card).getByRole('button', { name: 'Elegir tamaño' }));
     expect(modal().queryByText('Toca lo que quieras quitar (no cuesta nada)')).not.toBeInTheDocument();
     expect(modal().queryByRole('button', { name: 'Pedir con todo' })).not.toBeInTheDocument();
     await user.click(modal().getByRole('button', { name: 'Cerrar' }));
@@ -113,9 +113,11 @@ describe('ClientePage · menú y personalización', () => {
     expect(await screen.findByText('Elige un plato del menú para empezar tu pedido.')).toBeInTheDocument();
     await agregarHamburguesa(user);
     await agregarHamburguesa(user, { conTodo: true });
-    expect(ticket().getByText('$28.000')).toBeInTheDocument();
-    await user.click(ticket().getAllByRole('button', { name: 'Quitar' })[0]);
-    expect(ticket().getAllByText('$14.000')).toHaveLength(2);
+    // Mismo plato con la misma personalización: una sola línea con la cantidad sumada.
+    expect(ticket().getByText(/2 × Hamburguesa/)).toBeInTheDocument();
+    expect(ticket().getAllByText('$28.000')).toHaveLength(2);
+    await user.click(ticket().getByRole('button', { name: 'Quitar' }));
+    expect(ticket().getByText('Elige un plato del menú para empezar tu pedido.')).toBeInTheDocument();
   });
 });
 
@@ -174,7 +176,7 @@ describe('ClientePage · destino, pago y envío', () => {
     expect(await screen.findByTestId('ubicacion')).toHaveTextContent('/tirilla/15?token=tk%2F15');
     expect(cuerpo).toEqual({
       destino: 'En el local', mesa: 3, cliente: 'Ana', metodoPago: 'ef',
-      items: [{ platoId: 2, varianteId: 21, extras: [], salsas: ['Ketchup', 'Mayonesa'], sin: [], nota: '' }],
+      items: [{ platoId: 2, varianteId: 21, extras: [], salsas: ['Ketchup', 'Mayonesa'], sin: [], nota: '', cantidad: 1 }],
     });
     expect(JSON.parse(localStorage.getItem('alcipizza.tirilla'))).toEqual({ id: 15, token: 'tk/15' });
   });
@@ -377,7 +379,7 @@ describe('ClientePage · editar pedido', () => {
     expect(await screen.findByTestId('ubicacion')).toHaveTextContent('/tirilla/7?token=abc');
     expect(cuerpo).toEqual({
       token: 'abc', destino: 'Domicilio', cliente: 'Juan', direccion: 'Cra 1 #2-3', telefono: '3001234567', metodoPago: 'nq',
-      items: [{ platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], sin: ['Tomate'], nota: '' }],
+      items: [{ platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], sin: ['Tomate'], nota: '', cantidad: 1 }],
     });
     expect(intentoPost).toBe(false);
     expect(leerEdicion()).toBeNull();

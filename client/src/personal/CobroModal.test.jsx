@@ -22,7 +22,7 @@ describe('CobroModal', () => {
     expect(modal().queryByLabelText('Celular')).not.toBeInTheDocument();
     await u.click(modal().getByRole('button', { name: 'Nequi' }));
     await waitFor(() => expect(onCerrar).toHaveBeenCalled());
-    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ metodoPago: 'nq' });
+    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ pagos: [{ metodo: 'nq', monto: 28000 }] });
     expect(onCobrado).toHaveBeenCalled();
   });
 
@@ -30,7 +30,7 @@ describe('CobroModal', () => {
     const { f, u } = montar({}, { 'POST /api/pedidos/8/pago': ped() });
     await u.click(modal().getByRole('button', { name: 'Efectivo' }));
     await waitFor(() => expect(llamada(f, 'POST', '/api/pedidos/8/pago')).toBeTruthy());
-    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ metodoPago: 'ef' });
+    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ pagos: [{ metodo: 'ef', monto: 28000 }] });
   });
 
   it('precarga el celular del pedido y manda el celular para acumular', async () => {
@@ -38,7 +38,7 @@ describe('CobroModal', () => {
     expect(modal().getByLabelText('Celular')).toHaveValue('3001234567');
     await u.click(modal().getByRole('button', { name: 'Efectivo' }));
     await waitFor(() => expect(llamada(f, 'POST', '/api/pedidos/8/pago')).toBeTruthy());
-    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ metodoPago: 'ef', celular: '3001234567' });
+    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ pagos: [{ metodo: 'ef', monto: 28000 }], celular: '3001234567' });
   });
 
   it('consulta el saldo, calcula el descuento y envía el canje', async () => {
@@ -53,7 +53,7 @@ describe('CobroModal', () => {
     expect(modal().getByText('Total a cobrar: $26.000')).toBeInTheDocument();
     await u.click(modal().getByRole('button', { name: 'Nequi' }));
     expect(await modal().findByText('Total cobrado: $26.000')).toBeInTheDocument();
-    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ metodoPago: 'nq', celular: '3001234567', canjearPuntos: 200 });
+    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ pagos: [{ metodo: 'nq', monto: 26000 }], celular: '3001234567', canjearPuntos: 200 });
     expect(onCerrar).not.toHaveBeenCalled();
     await u.click(modal().getByRole('button', { name: 'Listo' }));
     expect(onCerrar).toHaveBeenCalled();

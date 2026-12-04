@@ -42,7 +42,7 @@ describe('ClientePage · combos y carrusel', () => {
     expect(modal().getByText(/2× Hamburguesa \(Doble carne\)/)).toBeInTheDocument();
     await user.click(modal().getByRole('button', { name: '✅ Confirmar y enviar' }));
     expect(await screen.findByTestId('ubicacion')).toHaveTextContent('/tirilla/20');
-    expect(cuerpo.items).toEqual([{ comboId: 5, nota: '' }]);
+    expect(cuerpo.items).toEqual([{ comboId: 5, cantidad: 1, nota: '' }]);
   });
 
   it('tocar la diapositiva de un combo lo agrega al pedido', async () => {

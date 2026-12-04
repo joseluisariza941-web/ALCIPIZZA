@@ -85,6 +85,6 @@ describe('CombosMenu', () => {
     expect(screen.getByText('Ahorras $8.000')).toBeInTheDocument();
     expect(screen.getByText('Hasta el 2026-12-31')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
-    expect(onAgregar).toHaveBeenCalledWith(combos[0]);
+    expect(onAgregar).toHaveBeenCalledWith(combos[0], 1);
   });
 });

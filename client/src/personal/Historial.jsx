@@ -4,6 +4,7 @@ import { fechaHora, pesos } from './formato.js';
 import EtiquetasPedido from './EtiquetasPedido.jsx';
 import { historial } from './pedidos.js';
 import { waLink } from './whatsapp.js';
+import { conCantidad, textoPagadoCon, subtotalItem } from '../cliente/formato.js';
 import { DestinoMesa } from '../components/IconoMesa.jsx';
 
 /**
@@ -18,7 +19,7 @@ export function PedidoCard({ o, onCobrar, onEditar, onEntregado, onTirilla }) {
     <div className="card">
       <div className="r"><h3>#{o.id}</h3><span className="bd">{web ? '🌐 Compra web' : o.estado}</span></div>
       <p><b><DestinoMesa destino={o.destino} mesa={o.mesa} /></b>{o.cliente ? ' · ' + o.cliente : ''} · {pesos(o.total)}</p>
-      <p className="sm">{o.items.map(c => c.nombre + ' (' + c.variante + ')').join(', ')}</p>
+      <p className="sm">{o.items.map(c => conCantidad(c, c.nombre) + ' (' + c.variante + ')').join(', ')}</p>
       <p className="sm">{o.telefono ? '📞 ' + o.telefono + ' · ' : ''}{web ? 'Estado: ' + o.estado + (mp ? ' · pagará: ' + mp : '') : ''}</p>
       <EtiquetasPedido o={o} />
       <div className="row" style={{ marginTop: '.7rem' }}>
@@ -77,13 +78,13 @@ export function Recibo({ o, config, pagos, onCerrar }) {
         <hr />
         {o.items.map((c, i) => (
           <p className="r" key={c.id ?? i}>
-            <span>{c.emoji} {c.nombre} <small>({c.variante})</small><DetalleItem c={c} salsas="+ " nota={false} /></span>
-            <span>{pesos(c.precioUnitario)}</span>
+            <span>{c.emoji} {conCantidad(c, c.nombre)} <small>({c.variante})</small><DetalleItem c={c} salsas="+ " nota={false} /></span>
+            <span>{pesos(subtotalItem(c))}</span>
           </p>
         ))}
         <hr />
         <p className="r" style={{ fontSize: '1.4rem' }}><b>TOTAL</b><b>{pesos(o.total)}</b></p>
-        <p className="sm">{o.pagoEstado === 'pagado' ? '✅ Pagado con ' + mp : '⏳ Pago pendiente' + (mp ? ' · ' + mp : '')}</p>
+        <p className="sm">{o.pagoEstado === 'pagado' ? '✅ Pagado con ' + textoPagadoCon(o) : '⏳ Pago pendiente' + (mp ? ' · ' + mp : '')}</p>
         {pm?.numero && o.pagoEstado !== 'pagado' ? <p className="sm">Transfiere a {pm.nombre}: <b>{pm.numero}</b></p> : null}
         <div className="stp">{PASOS.map((s, i) => <b key={s} className={i <= si ? 'on' : ''}>{i <= si ? '●' : '○'} {s}</b>)}</div>
         <hr />

@@ -3,6 +3,7 @@ import Medio from './Medio.jsx';
 // Uso: <PersonalizarPlato plato={p} onAgregar={item => ...} onCerrar={() => ...} />  (item = crearItem(...))
 import { useState } from 'react';
 import Modal from './Modal.jsx';
+import Contador from './Contador.jsx';
 import { pesos } from '../cliente/formato.js';
 import { alternarExtra, crearItem, esBebida } from '../cliente/carrito.js';
 
@@ -17,15 +18,16 @@ export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar }) {
   const [sin, setSin] = useState(/** @type {string[]} */ ([]));
   const [salsas, setSalsas] = useState(() => [...(p.salsas || [])]);
   const [nota, setNota] = useState('');
+  const [cantidad, setCantidad] = useState(1);
   const alterna = (lista, set, k) => set(lista.includes(k) ? lista.filter(x => x !== k) : [...lista, k]);
-  const agregar = conTodo => onAgregar(crearItem(p, { varianteId, extras, sin, salsas, nota, conTodo }));
+  const agregar = conTodo => onAgregar(crearItem(p, { varianteId, extras, sin, salsas, nota, conTodo, cantidad }));
 
   return (
     <Modal>
       <div className="card" style={{ maxWidth: 440, width: '92%', maxHeight: '92vh', overflow: 'auto' }}>
-        {p.imagenUrl && <Medio className="pim" style={{ height: 200 }} src={p.imagenUrl} tipo={p.imagenTipo} alt={p.nombre} />}
-        <h2>{p.emoji} {p.nombre}</h2>
-        <label>Tamaño / tipo</label>
+        {(p.tipoBebida?.mediaUrl || p.imagenUrl) && <Medio className="pim" style={{ height: 200 }} src={p.tipoBebida?.mediaUrl || p.imagenUrl} tipo={p.tipoBebida?.mediaUrl ? p.tipoBebida.mediaTipo : p.imagenTipo} alt={p.tipoBebida?.nombre || p.nombre} />}
+        <h2>{p.emoji} {p.tipoBebida?.nombre || p.nombre}</h2>
+        <label>{b ? 'Tamaño' : 'Tamaño / tipo'}</label>
         <div className="row">
           {p.variantes.map(v => (
             <button key={v.id} className={'chip vr' + (v.id === varianteId ? ' on' : '')} aria-pressed={v.id === varianteId}
@@ -60,6 +62,7 @@ export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar }) {
           </div>
         </>}
         <input id="nt" placeholder="Nota (ej: bien asada)" style={{ marginTop: '.8rem' }} value={nota} onChange={e => setNota(e.target.value)} />
+        <Contador valor={cantidad} onCambiar={setCantidad} />
         <div className="row" style={{ marginTop: '.8rem' }}>
           <button className="btn" onClick={() => agregar(false)}>Agregar</button>
           {!b && <button className="btn y" onClick={() => agregar(true)}>Pedir con todo</button>}

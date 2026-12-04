@@ -5,7 +5,7 @@ import DetalleItem from './DetalleItem.jsx';
 import IconoWhatsApp from './IconoWhatsApp.jsx';
 import { DestinoMesa } from './IconoMesa.jsx';
 import { logoDe, usePublicConfig } from './ConfigContext.jsx';
-import { fechaCorta, pesos, precioItem } from '../cliente/formato.js';
+import { conCantidad, textoPagadoCon, fechaCorta, pesos, subtotalItem } from '../cliente/formato.js';
 import { waLink } from '../cliente/whatsapp.js';
 import { descargarPdf, pdfRecibo } from '../cliente/pdf.js';
 
@@ -28,14 +28,14 @@ export default function Recibo({ pedido: o, onCerrar, conWhatsApp = false, onCan
         <hr />
         {o.items.map((it, i) => (
           <p className="r" key={it.id ?? i}>
-            <span>{it.emoji} {it.nombre} <small>({it.variante})</small>
+            <span>{it.emoji} {conCantidad(it, it.nombre)} <small>({it.variante})</small>
               <DetalleItem componentes={it.componentes} sin={it.sin} extras={(it.extras || []).map(e => e.nombre)} salsas={it.salsas} prefijoSalsas="+ " mostrarNota={false} /></span>
-            <span>{pesos(precioItem(it))}</span>
+            <span>{pesos(subtotalItem(it))}</span>
           </p>
         ))}
         <hr />
         <p className="r" style={{ fontSize: '1.4rem' }}><b>TOTAL</b><b>{pesos(o.total)}</b></p>
-        <p className="sm">{pagado ? '✅ Pagado con ' + mp : '⏳ Pago pendiente' + (mp ? ' · ' + mp : '')}</p>
+        <p className="sm">{pagado ? '✅ Pagado con ' + textoPagadoCon(o) : '⏳ Pago pendiente' + (mp ? ' · ' + mp : '')}</p>
         {pm?.numero && !pagado && <p className="sm">Transfiere a {pm.nombre}: <b>{pm.numero}</b></p>}
         {pm?.qrUrl && !pagado && <p className="sm"><img src={pm.qrUrl} alt={`QR de pago ${pm.nombre}`} style={{ width: 160, maxWidth: '100%', display: 'block', margin: '.3rem auto' }} /></p>}
         {o.puntosGanados > 0 && <p className="sm">Ganaste {o.puntosGanados} puntos</p>}

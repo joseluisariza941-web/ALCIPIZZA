@@ -10,6 +10,12 @@
  * @typedef {{ destino:string, mesa:string, cliente:string, direccion:string, telefono:string, metodoPago:string, celular:string }} FormPedido
  */
 
+export const CANTIDAD_MIN = 1;
+export const CANTIDAD_MAX = 50;
+
+/** Cantidad válida de una línea: entero entre 1 y 50. @param {unknown} n */
+export const limitarCantidad = n => Math.min(CANTIDAD_MAX, Math.max(CANTIDAD_MIN, Math.trunc(Number(n)) || CANTIDAD_MIN));
+
 export const DESTINOS = ['Domicilio', 'Recoger en local', 'En el local'];
 
 /** ¿Es la categoría de bebidas? (isB original) @param {string} c */
@@ -21,14 +27,14 @@ export const esBebida = c => /^bebidas?$/i.test(String(c || '').trim());
  * @param {{ varianteId?:number, extras?:number[], sin?:string[], salsas?:string[], nota?:string, conTodo?:boolean }} sel
  * @returns {ItemCarrito}
  */
-export function crearItem(plato, { varianteId, extras = [], sin = [], salsas = [], nota = '', conTodo = false }) {
+export function crearItem(plato, { varianteId, extras = [], sin = [], salsas = [], nota = '', conTodo = false, cantidad = 1 }) {
   const v = plato.variantes.find(x => x.id === varianteId) || plato.variantes[0];
   const xs = extras.map(id => (plato.extras || []).find(e => e.id === id)).filter(Boolean);
   return {
     platoId: plato.id, varianteId: v.id, extras: xs.map(e => e.id),
     salsas: conTodo ? [...(plato.salsas || [])] : salsas, sin: conTodo ? [] : sin, nota,
     emoji: plato.emoji, nombre: plato.nombre, variante: v.nombre, extrasNombres: xs.map(e => e.nombre),
-    precio: v.precio + xs.reduce((a, e) => a + e.precio, 0),
+    precio: v.precio + xs.reduce((a, e) => a + e.precio, 0), cantidad: limitarCantidad(cantidad),
   };
 }
 
@@ -47,14 +53,34 @@ export function alternarExtra(sel, id, extras) {
  * Ítem del carrito para un combo: precio y componentes vienen del servidor, que los vuelve a validar al pedir.
  * @param {{id:number, nombre:string, precio:number, componentes?:any[]}} combo
  */
-export const itemDeCombo = combo => ({
-  comboId: combo.id, emoji: '🎁', nombre: combo.nombre, variante: 'Combo', precio: combo.precio,
+export const itemDeCombo = (combo, cantidad = 1) => ({
+  comboId: combo.id, emoji: '🎁', nombre: combo.nombre, variante: 'Combo', precio: combo.precio, cantidad: limitarCantidad(cantidad),
   componentes: (combo.componentes || []).map(c => ({ nombre: c.nombre, variante: c.variante, cantidad: c.cantidad })),
   extras: [], salsas: [], sin: [], nota: '', extrasNombres: [],
 });
 
-/** @param {{precio:number}[]} items */
-export const totalCarrito = items => items.reduce((a, c) => a + c.precio, 0);
+/** Subtotal de una línea del carrito: precio por unidad × cantidad. @param {{precio:number, cantidad?:number}} c */
+export const subtotalLinea = c => c.precio * (c.cantidad > 0 ? c.cantidad : 1);
+
+/** @param {{precio:number, cantidad?:number}[]} items */
+export const totalCarrito = items => items.reduce((a, c) => a + subtotalLinea(c), 0);
+
+/** Misma línea = mismo plato/combo con la misma personalización (se suman las cantidades). */
+const claveLinea = c => JSON.stringify([
+  c.comboId ?? null, c.platoId ?? null, c.varianteId ?? null,
+  (c.extras || []).map(e => (typeof e === 'object' ? e.id : e)).sort(), [...(c.salsas || [])].sort(), [...(c.sin || [])].sort(), (c.nota || '').trim(),
+]);
+
+/**
+ * Agrega una línea al carrito; si ya hay una igual, suma las cantidades (máx. 50).
+ * @template {{cantidad?:number}} T @param {T[]} lista @param {T} item @returns {T[]}
+ */
+export function agregarItem(lista, item) {
+  const k = claveLinea(item);
+  const i = lista.findIndex(x => claveLinea(x) === k);
+  if (i < 0) return [...lista, { ...item, cantidad: limitarCantidad(item.cantidad ?? 1) }];
+  return lista.map((x, j) => (j === i ? { ...x, cantidad: limitarCantidad((x.cantidad ?? 1) + (item.cantidad ?? 1)) } : x));
+}
 
 /** Celular colombiano de 10 dígitos que empieza por 3 (acepta +57, espacios y guiones). @param {string} celular */
 export function normalizarCelular(celular) {
@@ -68,11 +94,11 @@ export const celularValido = celular => /^3\d{9}$/.test(normalizarCelular(celula
 
 /** Ítems de un Pedido de la API al carrito (para editar). @param {{items?: any[]}} pedido */
 export function itemsDePedido(pedido) {
-  return (pedido?.items || []).map(it => it.comboId ? { ...itemDeCombo({ id: it.comboId, nombre: it.nombre, precio: it.precioUnitario || 0, componentes: it.componentes }), nota: it.nota || '' } : ({
+  return (pedido?.items || []).map(it => it.comboId ? { ...itemDeCombo({ id: it.comboId, nombre: it.nombre, precio: it.precioUnitario || 0, componentes: it.componentes }, it.cantidad ?? 1), nota: it.nota || '' } : ({
     platoId: it.platoId, varianteId: it.varianteId, extras: (it.extras || []).map(e => e.id),
     salsas: it.salsas || [], sin: it.sin || [], nota: it.nota || '',
     emoji: it.emoji, nombre: it.nombre, variante: it.variante,
-    extrasNombres: (it.extras || []).map(e => e.nombre), precio: it.precioUnitario || 0,
+    extrasNombres: (it.extras || []).map(e => e.nombre), precio: it.precioUnitario || 0, cantidad: limitarCantidad(it.cantidad ?? 1),
   }));
 }
 
@@ -114,7 +140,7 @@ export function validarPedido(items, f) {
  * Ítems del cuerpo de un pedido (el servidor recalcula precios).
  * @param {ItemCarrito[]} items
  */
-export const itemsPedido = items => items.map(c => c.comboId ? { comboId: c.comboId, nota: c.nota || '' } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras, salsas: c.salsas, sin: c.sin, nota: c.nota }));
+export const itemsPedido = items => items.map(c => c.comboId ? { comboId: c.comboId, cantidad: limitarCantidad(c.cantidad ?? 1), nota: c.nota || '' } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras, salsas: c.salsas, sin: c.sin, nota: c.nota, cantidad: limitarCantidad(c.cantidad ?? 1) }));
 
 /**
  * Cuerpo de POST /api/pedidos para el cliente web (docs/API.md).
