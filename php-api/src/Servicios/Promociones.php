@@ -100,7 +100,7 @@ final class Promociones
         return min($base, $d);
     }
 
-    /** Descuento de una promoción sobre un pedido. $items: filas cotizadas (plato_id, categoria, precio_unitario). */
+    /** Descuento de una promoción sobre un pedido. $items: filas cotizadas (plato_id, categoria, precio_unitario, cantidad). */
     public static function descuentoDe(array $p, array $items, int|float $subtotal): int|float
     {
         if ($p['alcance'] === 'total') {
@@ -111,7 +111,7 @@ final class Promociones
         $n = 0;
         foreach ($items as $it) {
             $coincide = $p['alcance'] === 'plato' ? $it['plato_id'] === $p['platoId'] : ($it['categoria'] ?? null) === $p['categoria'];
-            if ($coincide) { $base += $it['precio_unitario']; $n++; }
+            if ($coincide) { $c = (int) ($it['cantidad'] ?? 1); $base += $it['precio_unitario'] * $c; $n += $c; }
         }
         return $n ? self::monto($p, $base, $n) : 0;
     }

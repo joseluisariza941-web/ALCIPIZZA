@@ -39,7 +39,7 @@ function TablaInsumos({ lista, compras, surtidores, onCantidad, onBorrar }) {
   return (
     <table>
       <tbody>
-        <tr><th>Producto</th><th>Ingresó</th><th>Cantidad</th><th>Surtidor</th><th>Costo</th><th>Registró</th><th>Nivel</th><th></th></tr>
+        <tr><th>Producto</th><th>Ingresó</th><th>Cantidad</th><th>Surtidor</th><th>Costo</th><th>Invertido</th><th>Registró</th><th>Nivel</th><th></th></tr>
         {lista.length ? lista.map(x => {
           const u = ultimaCompra(compras, x.id), r = nivel(x);
           return (
@@ -53,14 +53,30 @@ function TablaInsumos({ lista, compras, surtidores, onCantidad, onBorrar }) {
               </td>
               <td>{nombreSurtidor(x.surtidorId, surtidores)}</td>
               <td>{x.costo ? money(x.costo) : '—'}</td>
+              <td>{x.invertido != null ? money(x.invertido) : '—'}</td>
               <td>{u?.registradoPor?.nombre || '—'}</td>
               <td style={{ minWidth: 80 }}><div className="bar"><i style={{ width: `${Math.min(100, r * 100)}%` }} /></div></td>
               <td><button className="btn s" aria-label="Eliminar" onClick={() => onBorrar(x)}>✕</button></td>
             </tr>
           );
-        }) : <tr><td colSpan={8}>Sin productos</td></tr>}
+        }) : <tr><td colSpan={9}>Sin productos</td></tr>}
       </tbody>
     </table>
+  );
+}
+
+/** Resumen del costo invertido (suma de compras) por categoría y en total, calculado en el servidor. */
+function ResumenInvertido({ totales }) {
+  const filas = [['Insumos', totales.insumos], ['Salsas', totales.salsas], ['Bebidas', totales.bebidas], ['Total general', totales.total]];
+  return (
+    <section aria-label="Costo invertido" style={{ marginBottom: '1rem' }}>
+      <h3>Costo invertido</h3>
+      <div className="kpis">
+        {filas.map(([t, v]) => (
+          <div key={t} className="card kpi" data-total={t === 'Total general' ? 'general' : undefined}><small>{t}</small><b>{money(v)}</b></div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -69,6 +85,7 @@ export default function Inventario() {
   const ins = useCarga('/api/insumos', /** @type {any[]} */ ([]));
   const com = useCarga('/api/compras', /** @type {any[]} */ ([]));
   const sur = useCarga('/api/surtidores', /** @type {any[]} */ ([]));
+  const tot = useCarga('/api/inventario/totales', /** @type {any} */ (null));
   const [periodo, setPeriodo] = useState(/** @type {'actual'|'todo'|'archivadas'} */ ('actual'));
   const hist = useCarga(periodo === 'actual' ? null : `/api/compras?archivados=${periodo === 'todo' ? 'incluir' : 'solo'}`, /** @type {any[]} */ ([]));
   const [enUso, setEnUso] = useState(/** @type {null|{x:any, detalles:any[]}} */ (null));
@@ -84,7 +101,7 @@ export default function Inventario() {
     ins.recargar();
   }
 
-  const recargarTodo = () => { ins.recargar(); com.recargar(); if (periodo !== 'actual') hist.recargar(); };
+  const recargarTodo = () => { ins.recargar(); com.recargar(); tot.recargar(); if (periodo !== 'actual') hist.recargar(); };
 
   async function onBorrar(x) {
     if (!confirm(textoOcultar(`"${x.nombre}" del inventario`))) return;
@@ -127,7 +144,8 @@ Se resta del stock. Queda en "Ver anuladas" y se puede restaurar.`)) return;
   return (
     <>
       <h2>Inventario</h2>
-      <p className="sm" style={{ margin: '.5rem 0 1rem' }}>La cantidad baja sola con cada plato que preparas, en la misma unidad del inventario. Invertido en total: <b>{money(totalInvertido(com.data))}</b></p>
+      <p className="sm" style={{ margin: '.5rem 0 1rem' }}>La cantidad baja sola con cada plato que preparas, en la misma unidad del inventario.{!tot.data && <> Invertido en total: <b>{money(totalInvertido(com.data))}</b></>}</p>
+      {tot.data && <ResumenInvertido totales={tot.data} />}
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h3>Ingresar producto</h3>
         <p className="sm">Si el producto no existe, se crea al guardar.</p>

@@ -336,15 +336,19 @@ final class Ajustes
             $tot = Db::uno('SELECT COALESCE(SUM(p.total),0) AS total, COUNT(*) AS pedidos,
                 COALESCE(SUM(CASE WHEN p.pago_estado = \'pagado\' THEN p.total ELSE 0 END),0) AS cobrado,
                 COALESCE(SUM(CASE WHEN p.origen = \'web\' THEN 1 ELSE 0 END),0) AS web ' . sprintf($ventas, ''), [$d, $h]);
-            $porPlato = Db::todos('SELECT i.nombre, COUNT(*) AS cantidad, SUM(i.precio_unitario) AS total '
+            $porPlato = Db::todos('SELECT i.nombre, SUM(i.cantidad) AS cantidad, SUM(i.precio_unitario * i.cantidad) AS total '
                 . sprintf($ventas, 'INNER JOIN pedido_items i ON i.pedido_id = p.id')
                 . ' GROUP BY i.nombre ORDER BY `total` DESC, i.nombre ASC', [$d, $h]);
             // Por tipo y tamaño ("Pizza Hawaiana" · "Mediana"); los combos no tienen tamaño y ya salen en porPlato.
-            $porTamano = Db::todos('SELECT i.nombre, i.variante, COUNT(*) AS cantidad, SUM(i.precio_unitario) AS total '
+            $porTamano = Db::todos('SELECT i.nombre, i.variante, SUM(i.cantidad) AS cantidad, SUM(i.precio_unitario * i.cantidad) AS total '
                 . sprintf($ventas, 'INNER JOIN pedido_items i ON i.pedido_id = p.id')
                 . ' AND i.combo_id IS NULL AND i.variante IS NOT NULL GROUP BY i.nombre, i.variante ORDER BY i.nombre ASC, `total` DESC', [$d, $h]);
-            $porMetodo = Db::todos("SELECT COALESCE(m.nombre, 'Sin método') AS metodo, SUM(p.total) AS total "
-                . sprintf($ventas, 'LEFT JOIN metodos_pago m ON m.codigo = p.metodo_pago')
+            // Los pagos salen de pedido_pagos (un pedido puede cobrarse con varios métodos). Un pedido sin pagos
+            // (web sin cobrar, con el método que eligió el cliente) cuenta por su total con ese método.
+            $porMetodo = Db::todos("SELECT COALESCE(m.nombre, 'Sin método') AS metodo, SUM(x.monto) AS total "
+                . sprintf($ventas, 'INNER JOIN (SELECT pp.pedido_id, pp.metodo_pago, pp.monto FROM pedido_pagos pp
+                    UNION ALL SELECT q.id, q.metodo_pago, q.total FROM pedidos q WHERE NOT EXISTS (SELECT 1 FROM pedido_pagos z WHERE z.pedido_id = q.id)) x ON x.pedido_id = p.id
+                    LEFT JOIN metodos_pago m ON m.codigo = x.metodo_pago')
                 . ' GROUP BY m.nombre ORDER BY `total` DESC', [$d, $h]);
             $porDia = Db::todos("SELECT DATE_FORMAT(DATE(p.creado_en), '%Y-%m-%d') AS fecha, SUM(p.total) AS total "
                 . sprintf($ventas, '') . " GROUP BY DATE_FORMAT(DATE(p.creado_en), '%Y-%m-%d') ORDER BY `fecha` ASC", [$d, $h]);

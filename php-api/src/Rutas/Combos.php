@@ -93,17 +93,19 @@ final class Combos
         // Público: combos que se pueden pedir ahora (activos, dentro de su fecha límite y con todos sus platos).
         $r->get('/api/public/combos', fn() => Cb::vigentes());
 
-        // Multimedia de un combo o promoción, desde el mismo origen (la CSP no deja cargar video desde data:).
+        // Multimedia de un combo, promoción, plato o tipo de bebida, desde el mismo origen (la CSP no deja cargar video desde data:).
         $r->get('/api/public/medios/:tipo/:id', function (Request $req, array $params) {
             $cols = match ($params['tipo'] ?? '') {
                 'combo' => 'combos', 'promocion' => 'promociones',
-                'plato' => 'platos',
+                'plato' => 'platos', 'tipo-bebida' => 'tipos_bebida',
                 default => throw new HttpError(404, 'Archivo no encontrado'),
             };
             $id = P::id($params);
-            $f = $cols === 'platos'
-                ? Db::uno("SELECT imagen_url AS media_url, imagen_version AS media_version FROM platos WHERE id = ? AND eliminado_en IS NULL AND LEFT(imagen_url, 5) = 'data:'", [$id])
-                : Db::uno("SELECT media_url, media_version FROM $cols WHERE id = ? AND eliminado_en IS NULL AND media_url IS NOT NULL", [$id]);
+            $f = match ($cols) {
+                'platos' => Db::uno("SELECT imagen_url AS media_url, imagen_version AS media_version FROM platos WHERE id = ? AND eliminado_en IS NULL AND LEFT(imagen_url, 5) = 'data:'", [$id]),
+                'tipos_bebida' => Db::uno('SELECT media_url, media_version FROM tipos_bebida WHERE id = ? AND media_url IS NOT NULL', [$id]),
+                default => Db::uno("SELECT media_url, media_version FROM $cols WHERE id = ? AND eliminado_en IS NULL AND media_url IS NOT NULL", [$id]),
+            };
             if (!$f) throw new HttpError(404, 'Archivo no encontrado');
             return Medios::servir($req, $f['media_url'], (int) $f['media_version']);
         });

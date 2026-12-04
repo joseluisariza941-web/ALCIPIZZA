@@ -45,8 +45,8 @@ final class Estadisticas
             FROM pedidos p WHERE $base AND (p.promocion_id IS NOT NULL OR p.promocion_nombre IS NOT NULL)
             GROUP BY p.promocion_id, p.promocion_nombre ORDER BY pedidos DESC, ingresos DESC", $pr);
 
-        $porCombo = Db::todos("SELECT i.combo_id, MAX(i.nombre) AS nombre, COUNT(*) AS unidades, COUNT(DISTINCT p.id) AS pedidos,
-            SUM(i.precio_unitario) AS ingresos
+        $porCombo = Db::todos("SELECT i.combo_id, MAX(i.nombre) AS nombre, SUM(i.cantidad) AS unidades, COUNT(DISTINCT p.id) AS pedidos,
+            SUM(i.precio_unitario * i.cantidad) AS ingresos
             FROM pedido_items i JOIN pedidos p ON p.id = i.pedido_id
             WHERE i.combo_id IS NOT NULL AND $base
             GROUP BY i.combo_id ORDER BY unidades DESC, ingresos DESC, nombre ASC", $pr);

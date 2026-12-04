@@ -35,6 +35,7 @@ describe('Fase 2 · insumos', () => {
     const lista = await admin.get('/api/insumos').expect(200);
     expect(lista.body.find(i => i.nombre === 'Carne')).toEqual({
       id: expect.any(Number), nombre: 'Carne', tipo: 'insumo', unidad: 'lb', stock: 18, stockReferencia: 18, costo: 0, surtidorId: null, ultimaCompra: null,
+      tipoBebidaId: null, tipoBebida: null, tamano: null, invertido: 0,
     });
     const nuevo = await send(admin, 'post', '/api/insumos', { nombre: 'Cebolla', tipo: 'insumo', unidad: 'kg', stock: 2, stockReferencia: 5, costo: 3000 }).expect(201);
     expect(nuevo.body).toMatchObject({ nombre: 'Cebolla', unidad: 'kg', stock: 2, stockReferencia: 5, costo: 3000, surtidorId: null });
@@ -138,7 +139,7 @@ describe('Fase 2 · platos', () => {
     const res = await admin.get('/api/admin/platos').expect(200);
     expect(res.body.find(p => p.nombre === 'Pepsi').activo).toBe(false);
     const pizza = res.body.find(p => p.nombre === 'Pizza');
-    expect(pizza.variantes[0]).toEqual({ id: expect.any(Number), nombre: 'Porción', precio: 6000, multiplicador: 0.15 });
+    expect(pizza.variantes[0]).toEqual({ id: expect.any(Number), nombre: 'Porción', precio: 6000, multiplicador: 0.15, insumoId: null });
     expect(pizza.ingredientes).toContainEqual({ insumoId: await insumoId('Masa pizza'), nombre: 'Masa pizza', cantidad: 300, unidad: 'g', unidadInsumo: 'kg' });
     expect(pizza.salsas).toContainEqual({ insumoId: await insumoId('Ketchup'), nombre: 'Ketchup' });
     await db('platos').where({ nombre: 'Pepsi' }).update({ activo: true });
@@ -261,8 +262,8 @@ describe('Fase 2 · platos', () => {
     }).expect(200);
     expect(res.body.nombre).toBe('Burrito XL');
     expect(res.body.variantes).toEqual([
-      { id: normal.id, nombre: 'Normal', precio: 16000, multiplicador: 1 },
-      { id: expect.any(Number), nombre: 'Familiar', precio: 30000, multiplicador: 2 },
+      { id: normal.id, nombre: 'Normal', precio: 16000, multiplicador: 1, insumoId: null },
+      { id: expect.any(Number), nombre: 'Familiar', precio: 30000, multiplicador: 2, insumoId: null },
     ]);
     expect(res.body.ingredientes).toEqual([{ insumoId: await insumoId('Tortilla'), nombre: 'Tortilla', cantidad: 2, unidad: null, unidadInsumo: 'und' }]);
     expect(res.body.salsas).toEqual([]);

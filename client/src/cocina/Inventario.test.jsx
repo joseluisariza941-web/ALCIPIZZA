@@ -30,6 +30,28 @@ describe('Pestaña Inventario', () => {
     expect(screen.getByText('$20.000', { selector: 'b' })).toBeInTheDocument();
   });
 
+  it('muestra el costo invertido por producto y el resumen por categoría y general (del servidor)', async () => {
+    const conInvertido = insumos.map(x => ({ ...x, invertido: x.id === 1 ? 20000 : x.id === 2 ? 5000 : 0 }));
+    mockApi({ ...base, 'GET /api/insumos': conInvertido, 'GET /api/inventario/totales': { insumos: 25000, salsas: 7000, bebidas: 18000, total: 50000 } });
+    renderWith(<Inventario />);
+    const tInsumos = (await screen.findByRole('heading', { name: 'Insumos' })).closest('.card');
+    expect(within(tInsumos).getByRole('columnheader', { name: 'Invertido' })).toBeInTheDocument();
+    const fila = within(tInsumos).getByText('Carne', { selector: 'b' }).closest('tr');
+    expect(within(fila).getByText('$5.000')).toBeInTheDocument();
+    const resumen = await screen.findByRole('region', { name: 'Costo invertido' });
+    for (const [t, v] of [['Insumos', '$25.000'], ['Salsas', '$7.000'], ['Bebidas', '$18.000'], ['Total general', '$50.000']]) {
+      const k = within(resumen).getByText(t, { selector: 'small' }).closest('.kpi');
+      expect(within(k).getByText(v)).toBeInTheDocument();
+    }
+  });
+
+  it('sin respuesta de totales sigue mostrando el invertido de las compras', async () => {
+    mockApi(base);
+    renderWith(<Inventario />);
+    await screen.findByText('Queso', { selector: 'b' });
+    expect(screen.queryByRole('region', { name: 'Costo invertido' })).toBeNull();
+  });
+
   it('marca con ⚠️ el stock bajo frente a la referencia y dibuja el nivel', async () => {
     mockApi(base);
     renderWith(<Inventario />);

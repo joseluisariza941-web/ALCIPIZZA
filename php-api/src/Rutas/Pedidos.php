@@ -83,6 +83,39 @@ final class Pedidos
         });
     }
 
+    /** Máximo de métodos distintos en un cobro. */
+    private const PAGOS_MAX = 8;
+
+    /**
+     * Lista de pagos del cobro: `pagos: [{metodo, monto}]` o el formato de un solo método (`metodoPago`).
+     * @return list<array{metodo: string, monto: int|float|null}> monto null = el total completo (formato anterior).
+     */
+    private static function validarPagos(array $d): array
+    {
+        if (!array_key_exists('pagos', $d)) {
+            $metodo = $d['metodoPago'] ?? null;
+            if (!is_string($metodo) || mb_strlen($metodo) < 1 || mb_strlen($metodo) > 10) V::fallo('Elige el método de pago', 'metodoPago');
+            return [['metodo' => $metodo, 'monto' => null]];
+        }
+        $l = $d['pagos'];
+        if (!is_array($l) || !array_is_list($l) || !$l) V::fallo('Elige al menos un método de pago', 'pagos');
+        if (count($l) > self::PAGOS_MAX) V::fallo('Máximo ' . self::PAGOS_MAX . ' métodos de pago por cobro', 'pagos');
+        $out = [];
+        $vistos = [];
+        foreach ($l as $i => $p) {
+            $metodo = is_array($p) ? ($p['metodo'] ?? null) : null;
+            if (!is_string($metodo) || mb_strlen($metodo) < 1 || mb_strlen($metodo) > 10) V::fallo('Elige el método de pago', ['pagos', $i, 'metodo']);
+            $monto = $p['monto'] ?? null;
+            if (!(is_int($monto) || is_float($monto)) || !is_finite((float) $monto) || $monto < 0 || $monto > 1000000000) {
+                V::fallo('El monto de cada pago debe ser un número mayor que 0', ['pagos', $i, 'monto']);
+            }
+            if (isset($vistos[$metodo])) V::fallo('Cada método de pago solo se puede usar una vez', ['pagos', $i, 'metodo']);
+            $vistos[$metodo] = true;
+            $out[] = ['metodo' => $metodo, 'monto' => Fmt::num(round((float) $monto, 2))];
+        }
+        return $out;
+    }
+
     public static function registrar(Router $r): void
     {
         // Crear: cliente web (sin sesión) o personal (mesera / cocina).
@@ -264,22 +297,27 @@ final class Pedidos
             $user = Auth::rol($req, 'cocina', 'mesera');
             $id = P::id($params);
             $d = $req->datos();
-            $metodo = $d['metodoPago'] ?? null;
-            if (!is_string($metodo) || mb_strlen($metodo) < 1 || mb_strlen($metodo) > 10) V::fallo('Elige el método de pago', 'metodoPago');
+            $pagos = self::validarPagos($d);
             $celular = null;
             if (($d['celular'] ?? null) !== null && $d['celular'] !== '') $celular = Puntos::normalizar($d['celular']);
             $canje = $d['canjearPuntos'] ?? 0;
             if (!is_int($canje) || $canje < 0 || $canje > 1000000) V::fallo('Puntos a canjear no válidos', 'canjearPuntos');
             $actual = self::existente($id);
-            $m = Db::uno('SELECT * FROM metodos_pago WHERE codigo = ? AND eliminado_en IS NULL', [$metodo]);
-            if (!$m) throw new HttpError(400, 'Método de pago no válido');
+            // métodos de pago activos (y no archivados), con su nombre para la bitácora
+            $metodos = [];
+            foreach ($pagos as $p) {
+                $m = Db::uno('SELECT * FROM metodos_pago WHERE codigo = ? AND eliminado_en IS NULL AND activo = 1', [$p['metodo']]);
+                if (!$m) throw new HttpError(400, 'Método de pago no válido');
+                $metodos[$p['metodo']] = $m;
+            }
             if ($actual['pago_estado'] === 'pagado') throw new HttpError(409, 'El pedido ya está pagado');
-            Db::tx(function () use ($req, $id, $m, $user, $celular, $canje) {
+            Db::tx(function () use ($req, $id, $pagos, $metodos, $user, $celular, $canje) {
                 $a = Db::uno('SELECT * FROM pedidos WHERE id = ? FOR UPDATE', [$id]);
                 if (!$a || $a['pago_estado'] === 'pagado') throw new HttpError(409, 'El pedido ya está pagado');
                 $original = $a;
                 if ($celular !== null) $a['celular'] = $celular;
                 $cols = ['celular' => $a['celular']];
+                $total = Fmt::num($a['total']);
                 if ($canje > 0) {
                     if ($a['estado'] === 'cancelado') throw new HttpError(409, 'El pedido está cancelado: no se pueden canjear puntos');
                     // el canje del cobro reemplaza al que traía el pedido (si lo traía)
@@ -287,15 +325,31 @@ final class Pedidos
                     $base = (float) $a['subtotal'] - (float) $a['descuento_promo'];
                     [$puntos, $desc] = Puntos::canje($canje, $a['celular'], $base);
                     Puntos::debitar($a['celular'], $puntos, $id);
-                    $cols += ['puntos_canjeados' => $puntos, 'descuento_puntos' => $desc, 'total' => max(0, Fmt::num($base - $desc))];
+                    $total = max(0, Fmt::num($base - $desc));
+                    $cols += ['puntos_canjeados' => $puntos, 'descuento_puntos' => $desc, 'total' => $total];
                 }
-                $n = Db::actualizar('pedidos', [...$cols, 'pago_estado' => 'pagado', 'metodo_pago' => $m['codigo'], 'cobrado_por' => (int) $user['id']],
+                // un solo método sin monto = el formato anterior: paga el total completo
+                if ($pagos[0]['monto'] === null) $pagos[0]['monto'] = $total;
+                $suma = Fmt::num(array_sum(array_column($pagos, 'monto')));
+                if (abs($suma - $total) > 0.005) {
+                    throw new HttpError(400, 'La suma de los pagos (' . P::pesos($suma) . ') debe ser igual al total (' . P::pesos($total) . ')', 'PAGOS_NO_CUADRAN');
+                }
+                if ($total > 0) {
+                    foreach ($pagos as $p) if ($p['monto'] <= 0) throw new HttpError(400, 'El monto de cada pago debe ser mayor que 0');
+                }
+                $primero = $pagos[0]['metodo'];
+                $n = Db::actualizar('pedidos', [...$cols, 'pago_estado' => 'pagado', 'metodo_pago' => $primero, 'cobrado_por' => (int) $user['id']],
                     "id = ? AND pago_estado <> 'pagado'", [$id]);
                 if (!$n) throw new HttpError(409, 'El pedido ya está pagado');
+                Db::ejecutar('DELETE FROM pedido_pagos WHERE pedido_id = ?', [$id]);
+                foreach ($pagos as $p) Db::insertar('pedido_pagos', ['pedido_id' => $id, 'metodo_pago' => $p['metodo'], 'monto' => $p['monto']]);
                 Db::ejecutar('UPDATE pedidos SET pagado_en = NOW() WHERE id = ?', [$id]);
                 $final = Db::uno('SELECT * FROM pedidos WHERE id = ?', [$id]);
                 if ($final['estado'] !== 'cancelado') Puntos::ganar($final);
-                Bitacora::registrar($req, "Confirmó pago #$id ({$m['nombre']}) " . P::pesos($final['total']));
+                $detalle = count($pagos) > 1
+                    ? implode(' + ', array_map(fn($p) => $metodos[$p['metodo']]['nombre'] . ' ' . P::pesos($p['monto']), $pagos))
+                    : $metodos[$primero]['nombre'];
+                Bitacora::registrar($req, "Confirmó pago #$id ($detalle) " . P::pesos($final['total']));
             });
             return P::cargarPedido($id);
         });

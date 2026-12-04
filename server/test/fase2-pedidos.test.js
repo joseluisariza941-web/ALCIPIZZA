@@ -45,7 +45,7 @@ describe('Fase 2 · crear pedido web', () => {
     expect(new Date(pedido.creadoEn).getTime()).toBeGreaterThan(Date.now() - 60e3);
     expect(pedido.items).toEqual([{
       id: expect.any(Number), platoId: plato('Hamburguesa').id, nombre: 'Hamburguesa', emoji: '🍔',
-      variante: 'Doble carne', varianteId: variante('Hamburguesa', 'Doble carne'), precioUnitario: 27000, nota: 'bien asada',
+      variante: 'Doble carne', varianteId: variante('Hamburguesa', 'Doble carne'), precioUnitario: 27000, cantidad: 1, nota: 'bien asada',
       extras: [
         { id: extra('Hamburguesa', 'Papas mediana'), nombre: 'Papas mediana', precio: 5000 },
         { id: extra('Hamburguesa', 'Queso extra'), nombre: 'Queso extra', precio: 2000 },
