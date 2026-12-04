@@ -15,7 +15,7 @@ final class Auth
         if ($req->userCargado) return $req->user;
         $id = Sesion::get('userId');
         $u = $id ? Usuarios::porId((int) $id) : null;
-        if ($id && (!$u || !(int) $u['activo'] || !empty($u['eliminado_en']))) { Sesion::destruir(); $u = null; }
+        if ($id && (!$u || !(int) $u['activo'])) { Sesion::destruir(); $u = null; }
         $req->user = $u;
         $req->userCargado = true;
         return $u;
@@ -47,7 +47,7 @@ final class Auth
         return $u['rol'] === 'superadmin' || in_array($u['rol'], $roles, true);
     }
 
-    /** Exige sesión y uno de los roles ('dev', 'cocina', 'mesera'; 'superadmin' pasa siempre); devuelve el usuario. */
+    /** Exige sesión y uno de los roles ('dev', 'cocina', 'mesera', 'ayudante'; 'superadmin' pasa siempre); devuelve el usuario. */
     public static function rol(Request $req, string ...$roles): array
     {
         $u = self::requerir($req);

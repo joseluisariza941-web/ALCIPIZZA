@@ -8,7 +8,7 @@ import { bitacora, meseras } from './fixtures.js';
 const base = { 'GET /api/auth/csrf': { csrfToken: 't' }, 'GET /api/usuarios': meseras, 'GET /api/bitacora': bitacora };
 const llamada = (f, metodo, url) => f.mock.calls.find(([u, o]) => String(u).split('?')[0] === url && (o?.method || 'GET') === metodo);
 const cuerpo = (f, metodo, url) => JSON.parse(llamada(f, metodo, url)[1].body);
-const tarjeta = async () => within((await screen.findByRole('heading', { name: 'Meseras' })).closest('.card'));
+const tarjeta = async () => within((await screen.findByRole('heading', { name: 'Meseras y ayudantes' })).closest('.card'));
 
 beforeEach(() => { vi.stubGlobal('confirm', vi.fn(() => true)); });
 afterEach(() => { document.querySelectorAll('.toast:not([role])').forEach(e => e.remove()); });
@@ -86,8 +86,8 @@ describe('Pestaña Personal: meseras', () => {
     renderWith(<Personal />);
     const c = await tarjeta();
     await c.findByDisplayValue('Ana');
-    await userEvent.click(c.getByRole('button', { name: 'Quitar' }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('se puede restaurar'));
+    await userEvent.click(c.getByRole('button', { name: 'Eliminar' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('no se puede deshacer'));
     expect(llamada(f, 'DELETE', '/api/usuarios/3')).toBeTruthy();
   });
 });

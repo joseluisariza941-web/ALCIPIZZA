@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace Alci\Servicios;
 
 use Alci\Core\Db;
-use Alci\Servicios\Archivo;
 
 final class Config
 {
@@ -27,16 +26,13 @@ final class Config
 
     public static function aMetodo(array $m): array
     {
-        $r = ['codigo' => $m['codigo'], 'nombre' => $m['nombre'], 'numero' => $m['numero'] ?? null, 'activo' => (bool) (int) $m['activo'],
+        return ['codigo' => $m['codigo'], 'nombre' => $m['nombre'], 'numero' => $m['numero'] ?? null, 'activo' => (bool) (int) $m['activo'],
             'qrUrl' => ($m['qr_url'] ?? '') !== '' ? $m['qr_url'] : null];
-        return Archivo::marcar($r, $m);
     }
 
-    public static function metodosPago(bool $soloActivos = false, bool $soloEliminados = false): array
+    public static function metodosPago(bool $soloActivos = false): array
     {
-        $f = [];
-        if ($soloActivos) $f[] = 'activo = 1';
-        $f[] = $soloEliminados ? 'eliminado_en IS NOT NULL' : 'eliminado_en IS NULL';
-        return array_map([self::class, 'aMetodo'], Db::todos('SELECT * FROM metodos_pago WHERE ' . implode(' AND ', $f) . ' ORDER BY orden'));
+        $where = $soloActivos ? ' WHERE activo = 1' : '';
+        return array_map([self::class, 'aMetodo'], Db::todos('SELECT * FROM metodos_pago' . $where . ' ORDER BY orden'));
     }
 }

@@ -12,10 +12,9 @@ final class Promociones
 {
     // Sin la columna media_url (puede pesar hasta 8 MB): solo se sabe si hay multimedia.
     private const SELECT = 'SELECT pr.id, pr.nombre, pr.tipo, pr.alcance, pr.plato_id, pr.categoria_id, pr.valor, pr.monto_minimo, pr.inicio, pr.fin,
-        pr.dias, pr.hora_desde, pr.hora_hasta, pr.activa, pr.creado_en, pr.eliminado_en, pr.media_tipo, pr.media_version,
+        pr.dias, pr.hora_desde, pr.hora_hasta, pr.activa, pr.creado_en, pr.media_tipo, pr.media_version,
         (pr.media_url IS NOT NULL) AS tiene_media, c.nombre AS categoria_nombre
         FROM promociones pr LEFT JOIN categorias c ON c.id = pr.categoria_id';
-    private const VIGENTES = 'pr.eliminado_en IS NULL';
 
     public static function etiqueta(array $p): string
     {
@@ -64,14 +63,13 @@ final class Promociones
         ];
         $p['vigente'] = self::vigente($p);
         $p['etiqueta'] = self::etiqueta($p);
-        return Archivo::marcar($p, $f);
+        return $p;
     }
 
     /** @return list<array> todas, en formato de la API. */
-    public static function todas(bool $soloEliminados = false): array
+    public static function todas(): array
     {
-        $where = $soloEliminados ? 'pr.eliminado_en IS NOT NULL' : self::VIGENTES;
-        return array_map([self::class, 'aApi'], Db::todos(self::SELECT . " WHERE $where ORDER BY pr.id DESC"));
+        return array_map([self::class, 'aApi'], Db::todos(self::SELECT . ' ORDER BY pr.id DESC'));
     }
 
     /** Interruptor global de Promociones (por defecto encendido): apagado, no hay promociones vigentes ni descuentos. */
@@ -86,10 +84,9 @@ final class Promociones
         return array_values(array_filter(self::todas(), fn($p) => $p['vigente']));
     }
 
-    public static function una(int $id, bool $incluirEliminados = false): ?array
+    public static function una(int $id): ?array
     {
-        $where = 'pr.id = ?' . ($incluirEliminados ? '' : ' AND ' . self::VIGENTES);
-        $f = Db::uno(self::SELECT . " WHERE $where", [$id]);
+        $f = Db::uno(self::SELECT . ' WHERE pr.id = ?', [$id]);
         return $f ? self::aApi($f) : null;
     }
 
@@ -156,7 +153,7 @@ final class Promociones
             'plato_id' => null, 'categoria_id' => null, 'monto_minimo' => null];
         if ($alcance === 'plato') {
             $pid = $d['platoId'] ?? null;
-            if (!is_int($pid) || Db::valor('SELECT id FROM platos WHERE id = ? AND eliminado_en IS NULL', [$pid]) === null) V::fallo('Elige un plato válido', 'platoId');
+            if (!is_int($pid) || Db::valor('SELECT id FROM platos WHERE id = ?', [$pid]) === null) V::fallo('Elige un plato válido', 'platoId');
             $fila['plato_id'] = $pid;
         } elseif ($alcance === 'categoria') {
             $cat = $d['categoria'] ?? null;

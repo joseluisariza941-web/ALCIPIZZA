@@ -4,9 +4,9 @@ declare(strict_types=1);
 namespace Alci\Rutas;
 
 use Alci\Core\{Auth, Db, HttpError, Request, Respuesta, Router};
-use Alci\Servicios\{Archivo, Bitacora, Esquema as Z, Unidades};
+use Alci\Servicios\{Bitacora, Esquema as Z, Unidades};
 
-/** Medidas personalizadas (rol cocina): se suman a und, g, kg, lb, L y ml; se archivan, nunca se borran. */
+/** Medidas personalizadas (rol cocina): se suman a und, g, kg, lb, L y ml; se borran de verdad si no están en uso. */
 final class UnidadesMedida
 {
     private static function schema(): \Closure
@@ -28,10 +28,10 @@ final class UnidadesMedida
 
     private static function aUnidad(array $u): array
     {
-        return Archivo::marcar([
+        return [
             'id' => (int) $u['id'], 'codigo' => $u['codigo'], 'nombre' => $u['nombre'], 'familia' => $u['familia'],
             'factor' => (float) $u['factor'], 'base' => false,
-        ], $u);
+        ];
     }
 
     private static function fila(int $id): ?array
@@ -41,15 +41,12 @@ final class UnidadesMedida
 
     public static function registrar(Router $r): void
     {
-        // Lista para los selectores: las básicas y las personalizadas activas. Con ?eliminados=1, solo las archivadas.
+        // Lista para los selectores: las básicas y las personalizadas.
         $r->get('/api/unidades', function (Request $req) {
             Auth::rol($req, 'cocina', 'dev');
-            if (Archivo::eliminados($req) === 'eliminados') {
-                return array_map([self::class, 'aUnidad'], Db::todos('SELECT * FROM unidades_medida WHERE eliminado_en IS NOT NULL ORDER BY nombre'));
-            }
             return [
                 ...array_map([self::class, 'aBasica'], Unidades::LISTA),
-                ...array_map([self::class, 'aUnidad'], Db::todos('SELECT * FROM unidades_medida WHERE eliminado_en IS NULL ORDER BY nombre')),
+                ...array_map([self::class, 'aUnidad'], Db::todos('SELECT * FROM unidades_medida ORDER BY nombre')),
             ];
         });
 
@@ -67,10 +64,8 @@ final class UnidadesMedida
             if (in_array($familia, ['unidad', 'unidades', 'conteo', 'cantidad'], true)) $familia = 'und';
             $b['familia'] = $familia;
             Unidades::olvidar();
-            $anterior = Db::uno('SELECT id, eliminado_en FROM unidades_medida WHERE codigo = ? LIMIT 1', [$b['codigo']]);
-            if ($anterior) {
-                if (empty($anterior['eliminado_en'])) throw new HttpError(409, 'Ya existe una medida con esa abreviatura');
-                throw new HttpError(409, 'Esa medida está archivada: restáurala desde "Ver archivadas"');
+            if (Db::valor('SELECT id FROM unidades_medida WHERE codigo = ? LIMIT 1', [$b['codigo']]) !== null) {
+                throw new HttpError(409, 'Ya existe una medida con esa abreviatura');
             }
             $id = Db::insertar('unidades_medida', $b);
             Unidades::olvidar();
@@ -82,22 +77,15 @@ final class UnidadesMedida
             Auth::rol($req, 'cocina');
             $id = Z::idUrl($p);
             $u = self::fila($id);
-            if (!$u || !empty($u['eliminado_en'])) throw new HttpError(404, 'Medida no encontrada');
-            Db::ejecutar('UPDATE unidades_medida SET eliminado_en = NOW() WHERE id = ?', [$id]);
+            if (!$u) throw new HttpError(404, 'Medida no encontrada');
+            // Los insumos, compras, recetas y extras guardan el código de la medida: si alguno la usa no se puede borrar.
+            $enUso = (int) Db::valor('SELECT (SELECT COUNT(*) FROM insumos WHERE unidad = ?) + (SELECT COUNT(*) FROM compras WHERE unidad = ?)
+                + (SELECT COUNT(*) FROM plato_ingredientes WHERE unidad = ?) + (SELECT COUNT(*) FROM extras WHERE unidad = ?)', [$u['codigo'], $u['codigo'], $u['codigo'], $u['codigo']]);
+            if ($enUso > 0) throw new HttpError(409, "No se puede borrar: la medida {$u['nombre']} ({$u['codigo']}) está en uso en insumos, compras, recetas o extras", 'EN_USO');
+            Db::ejecutar('DELETE FROM unidades_medida WHERE id = ?', [$id]);
             Unidades::olvidar();
-            Bitacora::registrar($req, "Archivó la medida {$u['nombre']} ({$u['codigo']})");
+            Bitacora::registrar($req, "Eliminó la medida {$u['nombre']} ({$u['codigo']})");
             return ['ok' => true];
-        });
-
-        $r->post('/api/unidades/:id/restaurar', function (Request $req, array $p) {
-            Auth::rol($req, 'cocina');
-            $id = Z::idUrl($p);
-            $u = self::fila($id);
-            if (!$u || empty($u['eliminado_en'])) throw new HttpError(404, 'Medida no encontrada');
-            Db::ejecutar('UPDATE unidades_medida SET eliminado_en = NULL WHERE id = ?', [$id]);
-            Unidades::olvidar();
-            Bitacora::registrar($req, "Restauró la medida {$u['nombre']} ({$u['codigo']})");
-            return self::aUnidad(self::fila($id));
         });
     }
 }

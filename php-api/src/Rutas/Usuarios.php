@@ -10,7 +10,7 @@ use Alci\Core\Request;
 use Alci\Core\Respuesta;
 use Alci\Core\Router;
 use Alci\Core\Sesion;
-use Alci\Servicios\{Archivo, Bitacora};
+use Alci\Servicios\Bitacora;
 use Alci\Servicios\Suscripcion;
 use Alci\Servicios\Usuarios as Servicio;
 use Alci\Servicios\Zod;
@@ -20,9 +20,9 @@ final class Usuarios
 {
     /** Roles que puede gestionar cada rol. */
     private const GESTIONA = [
-        'cocina' => ['mesera'],
-        'dev' => ['cocina', 'mesera'],
-        'superadmin' => ['superadmin', 'dev', 'cocina', 'mesera'],
+        'cocina' => ['mesera', 'ayudante'],
+        'dev' => ['cocina', 'mesera', 'ayudante'],
+        'superadmin' => ['superadmin', 'dev', 'cocina', 'mesera', 'ayudante'],
     ];
 
     private static function puedeTocar(array $yo, array $t): bool
@@ -35,7 +35,7 @@ final class Usuarios
     private static function noDejarSinSuperadmin(array $t): void
     {
         if ($t['rol'] !== 'superadmin') return;
-        $otros = (int) Db::valor("SELECT COUNT(*) FROM usuarios WHERE rol = 'superadmin' AND activo = 1 AND eliminado_en IS NULL AND id <> ?", [(int) $t['id']]);
+        $otros = (int) Db::valor("SELECT COUNT(*) FROM usuarios WHERE rol = 'superadmin' AND activo = 1 AND id <> ?", [(int) $t['id']]);
         if ($otros === 0) throw new HttpError(400, 'Debe quedar al menos un superadmin activo');
     }
 
@@ -72,10 +72,9 @@ final class Usuarios
     {
         $r->get('/api/usuarios', function (Request $req) {
             $yo = Auth::rol($req, 'cocina', 'dev');
-            $cond = Archivo::eliminados($req) === 'eliminados' ? 'eliminado_en IS NOT NULL' : 'eliminado_en IS NULL';
             $filas = $yo['rol'] === 'cocina'
-                ? Db::todos("SELECT * FROM usuarios WHERE rol = 'mesera' AND $cond ORDER BY id")
-                : Db::todos("SELECT * FROM usuarios WHERE $cond ORDER BY id");
+                ? Db::todos("SELECT * FROM usuarios WHERE rol IN ('mesera', 'ayudante') ORDER BY id")
+                : Db::todos('SELECT * FROM usuarios ORDER BY id');
             return array_map([Servicio::class, 'publico'], $filas);
         });
 
@@ -83,7 +82,7 @@ final class Usuarios
             $yo = Auth::rol($req, 'cocina', 'dev');
             $z = new Zod($req->body);
             $b = self::campos($z, false);
-            $b['rol'] = $z->enumeracion('rol', ['dev', 'cocina', 'mesera', 'superadmin'], 'Rol no válido');
+            $b['rol'] = $z->enumeracion('rol', ['dev', 'cocina', 'mesera', 'ayudante', 'superadmin'], 'Rol no válido');
             $z->fin();
             if (!in_array($b['rol'], self::GESTIONA[$yo['rol']] ?? [], true)) throw new HttpError(403, 'No puedes crear usuarios con ese rol', 'PROHIBIDO');
             self::libre($b['usuario']);
@@ -138,22 +137,10 @@ final class Usuarios
             if ((int) $t['id'] === (int) $yo['id']) throw new HttpError(400, 'No puedes borrarte a ti mismo');
             self::noDejarSinSuperadmin($t);
             Sesion::cerrarDe((int) $t['id']);
-            Db::ejecutar('UPDATE usuarios SET eliminado_en = NOW() WHERE id = ?', [(int) $t['id']]);
+            // Borrado real: sus pedidos, compras y bitácora conservan los datos y quedan sin usuario enlazado (SET NULL).
+            Db::ejecutar('DELETE FROM usuarios WHERE id = ?', [(int) $t['id']]);
             Bitacora::registrar($req, "Eliminó al usuario {$t['nombre']} ({$t['usuario']})");
             return ['ok' => true];
-        });
-
-        $r->post('/api/usuarios/:id/restaurar', function (Request $req, array $params) {
-            $yo = Auth::rol($req, 'cocina', 'dev');
-            $z = new Zod($params);
-            $id = $z->enteroCoaccion('id', ['positivo' => true]);
-            $z->fin();
-            $t = Servicio::porId($id, true);
-            if (!$t || empty($t['eliminado_en'])) throw new HttpError(404, 'Usuario no encontrado');
-            if (!self::puedeTocar($yo, $t)) throw new HttpError(403, 'No tienes permiso sobre este usuario', 'PROHIBIDO');
-            Db::ejecutar('UPDATE usuarios SET eliminado_en = NULL WHERE id = ?', [$id]);
-            Bitacora::registrar($req, "Restauró al usuario {$t['nombre']} ({$t['usuario']})");
-            return Servicio::publico(Servicio::porId($id));
         });
 
         $r->get('/api/suscripcion', function (Request $req) {

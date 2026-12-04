@@ -393,7 +393,7 @@ final class Pedidos
                 ], $combo[$id] ?? []),
             ] : []);
         }
-        return array_map(fn($p) => Archivo::marcar([
+        return array_map(fn($p) => [
             'id' => (int) $p['id'],
             'creadoEn' => Fmt::iso($p['creado_en']),
             'origen' => $p['origen'],
@@ -418,7 +418,19 @@ final class Pedidos
             'pagadoEn' => Fmt::iso($p['pagado_en'] ?? null),
             'cobradoPor' => $p['cobrado_por'] ? ['id' => (int) $p['cobrado_por'], 'nombre' => $p['cobrador_nombre']] : null,
             'items' => $itemsDe[(int) $p['id']] ?? [],
-        ], $p, true), $pedidos);
+        ], $pedidos);
+    }
+
+    /**
+     * Pedido tal como lo ve el ayudante de cocina: qué preparar, sin dinero (precios, totales, descuentos, puntos,
+     * pagos) ni datos de contacto del cliente (celular, teléfono, dirección).
+     */
+    public static function paraAyudante(array $p): array
+    {
+        $item = fn(array $i) => array_intersect_key($i, array_flip(['id', 'platoId', 'nombre', 'emoji', 'variante', 'nota', 'salsas', 'sin', 'comboId', 'componentes']))
+            + ['extras' => array_map(fn($e) => ['nombre' => $e['nombre']], $i['extras'])];
+        return array_intersect_key($p, array_flip(['id', 'creadoEn', 'origen', 'mesera', 'destino', 'cliente', 'editadoEn', 'canceladoPorCliente', 'estado']))
+            + ['items' => array_map($item, $p['items'])];
     }
 
     public static function cargarPedido(int $id): ?array

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Alci\Rutas;
 
 use Alci\Core\{Auth, Db, Fmt, HttpError, Request, Router, V};
-use Alci\Servicios\{Archivo, Bitacora, Rango};
+use Alci\Servicios\{Bitacora, Rango};
 use Alci\Servicios\Pedidos as P;
 
 /** Facturas (historial de tirillas) y reinicio de reportes (rol cocina). */
@@ -26,11 +26,8 @@ final class Admin
             $f = Rango::rango(Rango::validar($req->query));
             $pagina = self::entero($req->query, 'pagina', 1, 1, 100000);
             $porPagina = self::entero($req->query, 'porPagina', 20, 1, 100);
-            // Una factura está archivada si se archivó el historial de facturas o se reiniciaron los reportes.
-            $arch = Archivo::archivados($req);
-            $where = '1=1';
-            if ($arch === 'solo') $where .= ' AND (p.archivado_en IS NOT NULL OR p.facturas_archivado_en IS NOT NULL)';
-            elseif ($arch === 'activos') $where .= ' AND p.archivado_en IS NULL AND p.facturas_archivado_en IS NULL';
+            // Las facturas ocultas con "Archivar facturas" no salen (ya no hay filtro para verlas).
+            $where = 'p.facturas_archivado_en IS NULL';
             $p = [];
             if ($f['desde']) { $where .= ' AND p.creado_en >= ?'; $p[] = Fmt::sql($f['desde']); }
             if ($f['hasta']) { $where .= ' AND p.creado_en < ?'; $p[] = Fmt::sql($f['hasta']); }
@@ -62,12 +59,13 @@ final class Admin
         $r->post('/api/admin/reiniciar-reportes', function (Request $req) {
             Auth::rol($req, 'cocina');
             if (($req->datos()['confirmar'] ?? null) !== 'BORRAR') V::fallo('Escribe BORRAR para confirmar', 'confirmar');
+            // Borrado real. Los pedidos cobrados y cancelados se van con sus ítems, extras, salsas, "sin" y componentes de
+            // combo (CASCADE). Los movimientos de puntos se conservan (son del cliente, no del reporte) y solo pierden el
+            // número de pedido (SET NULL). Los pedidos en curso y los entregados por cobrar no se tocan.
             $n = Db::tx(function () {
-                $pedidos = Db::ejecutar("UPDATE pedidos SET archivado_en = NOW() WHERE archivado_en IS NULL
-                    AND (estado = 'cancelado' OR (estado = 'entregado' AND pago_estado = 'pagado'))");
-                $compras = Db::ejecutar('UPDATE compras SET archivado_en = NOW() WHERE archivado_en IS NULL');
-                $bitacora = Db::ejecutar('UPDATE bitacora SET archivado_en = NOW() WHERE archivado_en IS NULL');
-                return ['pedidos' => $pedidos, 'compras' => $compras, 'bitacora' => $bitacora];
+                $pedidos = Db::ejecutar("DELETE FROM pedidos WHERE estado = 'cancelado' OR (estado = 'entregado' AND pago_estado = 'pagado')");
+                $compras = Db::ejecutar('DELETE FROM compras');
+                return ['pedidos' => $pedidos, 'compras' => $compras];
             });
             Bitacora::registrar($req, 'Reinició los reportes');
             return ['ok' => true, ...$n];

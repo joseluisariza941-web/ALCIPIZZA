@@ -85,7 +85,7 @@ describe('superadmin · gestión de usuarios', () => {
     await send(sa, 'put', `/api/usuarios/${id}`, { activo: false }).expect(400);
     const fila = await db('usuarios').where({ id }).first();
     expect(fila.activo).toBeTruthy();
-    expect(fila.eliminado_en).toBeNull();
+    expect(fila).toBeTruthy();
   });
 
   it('no se puede eliminar ni desactivar al último superadmin activo', async () => {
@@ -94,8 +94,8 @@ describe('superadmin · gestión de usuarios', () => {
     const id = await idDe('sa-dos');
     await send(sa2, 'delete', `/api/usuarios/${id}`).expect(400);
     await send(sa2, 'put', `/api/usuarios/${id}`, { activo: false }).expect(400);
-    expect((await db('usuarios').where({ id }).first()).eliminado_en).toBeNull();
-    expect(await db('usuarios').where({ rol: 'superadmin', activo: true, eliminado_en: null }).count({ n: 'id' }).first())
+    expect(await db('usuarios').where({ id }).first()).toBeTruthy();
+    expect(await db('usuarios').where({ rol: 'superadmin', activo: true }).count({ n: 'id' }).first())
       .toMatchObject({ n: 1 });
     await db('usuarios').where({ rol: 'superadmin' }).update({ activo: true });
   });
@@ -103,7 +103,6 @@ describe('superadmin · gestión de usuarios', () => {
   it('un superadmin sí puede eliminar a otro superadmin si queda alguno', async () => {
     const id = await idDe('nuevo-superadmin');
     await send(sa, 'delete', `/api/usuarios/${id}`).expect(200);
-    expect((await db('usuarios').where({ id }).first()).eliminado_en).not.toBeNull();
-    await send(sa, 'post', `/api/usuarios/${id}/restaurar`).expect(200);
+    expect(await db('usuarios').where({ id }).first()).toBeUndefined();
   });
 });

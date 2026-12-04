@@ -18,16 +18,16 @@ final class Unidades
     public const LISTA = ['und', 'g', 'kg', 'lb', 'L', 'ml'];
     public const NOMBRES = ['und' => 'und', 'g' => 'g', 'kg' => 'kg', 'lb' => 'lb', 'L' => 'Litros', 'ml' => 'ml'];
 
-    /** @var array<string,array{id:int,codigo:string,nombre:string,familia:string,factor:float,eliminado_en:?string}>|null */
+    /** @var array<string,array{id:int,codigo:string,nombre:string,familia:string,factor:float}>|null */
     private static ?array $propias = null;
 
-    /** Medidas personalizadas por código (incluye archivadas: los datos viejos siguen convirtiéndose). */
+    /** Medidas personalizadas por código. */
     public static function propias(): array
     {
         if (self::$propias === null) {
             self::$propias = [];
             try {
-                foreach (Db::todos('SELECT id, codigo, nombre, familia, factor, eliminado_en FROM unidades_medida') as $u) {
+                foreach (Db::todos('SELECT id, codigo, nombre, familia, factor FROM unidades_medida') as $u) {
                     $u['id'] = (int) $u['id'];
                     $u['factor'] = (float) $u['factor'];
                     self::$propias[$u['codigo']] = $u;
@@ -39,10 +39,10 @@ final class Unidades
         return self::$propias;
     }
 
-    /** Olvida lo cargado (tras crear, archivar o restaurar una medida). */
+    /** Olvida lo cargado (tras crear o borrar una medida). */
     public static function olvidar(): void { self::$propias = null; }
 
-    /** Todos los códigos válidos: básicas + personalizadas (activas o archivadas). */
+    /** Todos los códigos válidos: básicas + personalizadas. */
     public static function codigos(): array { return [...self::LISTA, ...array_keys(self::propias())]; }
 
     public static function grupo(?string $u): ?string

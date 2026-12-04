@@ -56,14 +56,10 @@ describe('Combos · CRUD, archivo y validación', () => {
     expect(ed.body).toMatchObject({ precio: 25000, activo: false, vigente: false, fechaLimite: dia(5), componentes: c.componentes });
     await send(admin, 'delete', `/api/combos/${c.id}`).expect(200, { ok: true });
     expect((await admin.get('/api/combos')).body.map(x => x.id)).not.toContain(c.id);
-    expect((await admin.get('/api/combos?eliminados=1')).body.find(x => x.id === c.id).eliminadoEn).toEqual(expect.any(String));
-    // los datos siguen en la base (archivar, no borrar)
-    expect(await db('combos').where({ id: c.id }).first()).toBeTruthy();
+    // borrado real: la fila ya no existe
+    expect(await db('combos').where({ id: c.id }).first()).toBeUndefined();
     await send(admin, 'delete', `/api/combos/${c.id}`).expect(404);
     await send(admin, 'put', `/api/combos/${c.id}`, { precio: 1 }).expect(404);
-    await send(admin, 'post', `/api/combos/${c.id}/restaurar`).expect(200);
-    expect((await admin.get('/api/combos')).body.map(x => x.id)).toContain(c.id);
-    await send(admin, 'post', `/api/combos/${c.id}/restaurar`).expect(404);
   });
 
   it('cambiar los platos reemplaza los componentes', async () => {
@@ -342,6 +338,7 @@ describe('Promociones · multimedia y estadísticas', () => {
   });
 
   it('estadísticas: promociones y combos vendidos, ingresos, estrella y exige cocina', async () => {
+    await db('pedidos').del(); // sin ventas de combos ya borrados en pruebas anteriores: ahora sí aparecen en las estadísticas
     const pr = await promo({ nombre: 'Mil menos' });
     const c1 = await crear({ nombre: 'Combo Estrella', precio: 20000, media: PNG });
     const c2 = await crear({ nombre: 'Combo Raro', precio: 15000 });
@@ -363,7 +360,7 @@ describe('Promociones · multimedia y estadísticas', () => {
     expect(e.combos.porcentajeVentas).toBeGreaterThan(0);
     await send(admin, 'delete', `/api/combos/${c1.id}`).expect(200);
     const tras = (await admin.get(`/api/promociones/estadisticas?desde=${hoy}&hasta=${hoy}`).expect(200)).body;
-    expect(tras.combos.porCombo.find(x => x.comboId === c1.id)).toMatchObject({ eliminado: true, unidades: 2 }); // el historial no se pierde
+    expect(tras.combos.porCombo.find(x => x.nombre === 'Combo Estrella')).toMatchObject({ eliminado: true, unidades: 2 }); // el historial no se pierde
     await ana.get('/api/promociones/estadisticas').expect(403);
     await request(app).get('/api/promociones/estadisticas').expect(401);
     await admin.get('/api/promociones/estadisticas?desde=ayer').expect(400);

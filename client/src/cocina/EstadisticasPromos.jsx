@@ -61,7 +61,7 @@ export default function EstadisticasPromos() {
               <thead><tr><th>Combo</th><th>Vendidos</th><th>Pedidos</th><th>Ingresos</th></tr></thead>
               <tbody>
                 {c.porCombo.length ? c.porCombo.map(x => (
-                  <tr key={x.comboId}><td>{x.nombre}{x.eliminado ? ' (eliminado)' : ''}</td><td>{x.unidades}</td><td>{x.pedidos}</td><td>{pesos(x.ingresos)}</td></tr>
+                  <tr key={x.comboId ?? x.nombre}><td>{x.nombre}{x.eliminado ? ' (eliminado)' : ''}</td><td>{x.unidades}</td><td>{x.pedidos}</td><td>{pesos(x.ingresos)}</td></tr>
                 )) : <tr><td colSpan={4}>Aún no se vendieron combos</td></tr>}
               </tbody>
             </table>

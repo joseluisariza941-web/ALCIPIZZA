@@ -61,11 +61,11 @@ describe('Agregar medida…', () => {
     await vi.waitFor(() => expect([...screen.getByLabelText('Unidad').options].map(o => o.textContent)).toContain('cda'));
   });
 
-  it('archiva una medida propia (no la borra) desde Inventario', async () => {
+  it('elimina una medida propia desde Inventario', async () => {
     const f = mockApi({ ...inv, 'GET /api/unidades': [...BASICAS, CUCHARADA], 'DELETE /api/unidades/7': { ok: true } });
     renderWith(<Inventario />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Archivar Cucharada' }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('se puede restaurar'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Eliminar Cucharada' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('no se puede deshacer'));
     await vi.waitFor(() => expect(llamada(f, 'DELETE', '/api/unidades/7')).toBeTruthy());
   });
 });

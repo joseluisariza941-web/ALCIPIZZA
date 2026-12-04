@@ -1,21 +1,19 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import FiltroEliminados from './FiltroEliminados.jsx';
+import { textoEliminar } from './util.js';
 import MedidaModal from './MedidaModal.jsx';
 import { recargarUnidades, usePropias } from './unidades.js';
 import { exito, toastError } from './toast.js';
 
-/** Medidas personalizadas del negocio: se agregan, se archivan y se restauran (nunca se borran). */
+/** Medidas personalizadas del negocio: se agregan y se eliminan (si no están en uso). */
 export default function MedidasPropias() {
   const lista = usePropias();
   const [creando, setCreando] = useState(false);
-  const [version, setVersion] = useState(0);
 
-  async function archivar(u) {
-    if (!confirm(`¿Archivar la medida ${u.nombre} (${u.codigo})?\n\nDeja de ofrecerse en las listas y se puede restaurar desde "Ver medidas archivadas". Lo ya registrado con ella no se toca.`)) return;
-    try { await api.del(`/api/unidades/${u.id}`); exito('Medida archivada'); } catch (e) { toastError(e); }
+  async function eliminar(u) {
+    if (!confirm(textoEliminar(`la medida ${u.nombre} (${u.codigo})`))) return;
+    try { await api.del(`/api/unidades/${u.id}`); exito('Medida eliminada'); } catch (e) { toastError(e); }
     await recargarUnidades();
-    setVersion(v => v + 1);
   }
 
   return (
@@ -28,7 +26,7 @@ export default function MedidasPropias() {
             <tr key={u.id}>
               <td><b>{u.nombre}</b> ({u.codigo})</td>
               <td className="sm">{u.familia} · factor {u.factor}</td>
-              <td><button className="btn s" aria-label={`Archivar ${u.nombre}`} onClick={() => archivar(u)}>Archivar</button></td>
+              <td><button className="btn s" aria-label={`Eliminar ${u.nombre}`} onClick={() => eliminar(u)}>Eliminar</button></td>
             </tr>
           )) : <tr><td colSpan={3}>Aún no hay medidas personalizadas</td></tr>}
         </tbody>
@@ -36,8 +34,6 @@ export default function MedidasPropias() {
       <div className="row" style={{ marginTop: '.6rem' }}>
         <button className="btn s y" onClick={() => setCreando(true)}>Agregar medida…</button>
       </div>
-      <FiltroEliminados ruta="/api/unidades" etiqueta="Ver medidas archivadas" version={version}
-        nombre={u => `${u.nombre} (${u.codigo})`} onRestaurado={recargarUnidades} />
       {creando && <MedidaModal onCerrar={() => setCreando(false)} onCreada={() => setCreando(false)} />}
     </div>
   );

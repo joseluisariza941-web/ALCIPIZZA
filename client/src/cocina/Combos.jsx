@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import Modal from '../components/Modal.jsx';
 import Medio from '../components/Medio.jsx';
 import CampoMedia from './CampoMedia.jsx';
-import FiltroEliminados, { textoOcultar } from './FiltroEliminados.jsx';
+import { textoEliminar } from './util.js';
 import { useCarga } from './hooks.js';
 import { aFormCombo, comboBody, comboVacio, errorCombo, lineaVacia, precioNormal } from './combos.js';
 import { aviso, exito, toastError } from './toast.js';
@@ -76,18 +76,16 @@ function Formulario({ combo, platos, onCerrar, onGuardado }) {
   );
 }
 
-/** Sección Combos de Promociones: lista, formulario, eliminar (archivar) y restaurar. */
+/** Sección Combos de Promociones: lista, formulario, crear, editar y eliminar. */
 export default function Combos() {
   const [editando, setEditando] = useState(/** @type {undefined|null|any} */ (undefined));
   const r = useCarga('/api/combos', /** @type {any[]} */ ([]));
   const pl = useCarga('/api/admin/platos', /** @type {any[]} */ ([]));
-  const [version, setVersion] = useState(0);
 
   async function eliminar(c) {
-    if (!confirm(textoOcultar(`el combo ${c.nombre}`))) return;
+    if (!confirm(textoEliminar(`el combo ${c.nombre}`))) return;
     try { await api.del(`/api/combos/${c.id}`); exito('Combo eliminado'); } catch (e) { toastError(e); }
     r.recargar();
-    setVersion(v => v + 1);
   }
 
   return (
@@ -115,7 +113,6 @@ export default function Combos() {
         </table>
       </div>
       <button className="btn" onClick={() => setEditando(null)}>+ Nuevo combo</button>
-      <FiltroEliminados ruta="/api/combos" nombre={c => c.nombre} etiqueta="Ver combos eliminados" version={version} onRestaurado={r.recargar} />
       {editando !== undefined && (
         <Formulario combo={editando} platos={pl.data}
           onCerrar={() => setEditando(undefined)} onGuardado={() => { setEditando(undefined); r.recargar(); }} />

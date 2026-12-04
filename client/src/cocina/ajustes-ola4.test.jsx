@@ -175,13 +175,13 @@ describe('Ajustes · sonidos propios', () => {
     expect(await c.findByRole('alert')).toHaveTextContent('Elige un archivo de audio');
   });
 
-  it('archiva en vez de borrar y vuelve al sonido por defecto si estaba en uso', async () => {
+  it('elimina de verdad y vuelve al sonido por defecto si estaba en uso', async () => {
     vi.stubGlobal('confirm', () => true);
     const f = mockApi({ ...ajustes({ 'GET /api/sonidos': lista }, { sonido: 'u5' }), 'DELETE /api/sonidos/5': { ok: true } });
     renderWith(<Ajustes />);
     const c = await card('Sonido de pedidos nuevos');
     await c.findByRole('option', { name: 'Campanita' });
-    await userEvent.click(c.getByRole('button', { name: 'Archivar Campanita' }));
+    await userEvent.click(c.getByRole('button', { name: 'Eliminar Campanita' }));
     await waitFor(() => expect(llamada(f, 'DELETE', '/api/sonidos/5')).toBeTruthy());
     expect(c.getByLabelText('Sonido')).toHaveValue('campana');
   });
@@ -194,18 +194,6 @@ describe('Ajustes · sonidos propios', () => {
     await userEvent.click(await c.findByRole('button', { name: 'Renombrar Gong' }));
     await waitFor(() => expect(llamada(f, 'PUT', '/api/sonidos/6')).toBeTruthy());
     expect(cuerpo(f, 'PUT', '/api/sonidos/6')).toEqual({ nombre: 'Nuevo nombre' });
-  });
-
-  it('ver archivados lista los archivados y permite restaurar', async () => {
-    const f = mockApi({
-      ...ajustes({ 'GET /api/sonidos': (_b, url) => (url.includes('eliminados=1') ? [{ id: 8, nombre: 'Viejo', mime: 'audio/ogg' }] : lista) }),
-      'POST /api/sonidos/8/restaurar': { ok: true },
-    });
-    renderWith(<Ajustes />);
-    const c = await card('Sonido de pedidos nuevos');
-    await userEvent.click(c.getByLabelText('Ver archivados'));
-    await userEvent.click(await c.findByRole('button', { name: 'Restaurar' }));
-    await waitFor(() => expect(llamada(f, 'POST', '/api/sonidos/8/restaurar')).toBeTruthy());
   });
 
   it('probar un sonido propio descarga su audio y lo reproduce', async () => {

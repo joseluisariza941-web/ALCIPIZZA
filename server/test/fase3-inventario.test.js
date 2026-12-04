@@ -24,7 +24,7 @@ describe('Fase 3 · A2 borrar compras', () => {
     await send(admin, 'delete', `/api/compras/${c.id}`).expect(200, { ok: true });
     expect(await stock(ins.id)).toBe(1);
     expect(Number((await db('insumos').where({ id: ins.id }).first()).stock_referencia)).toBe(1);
-    expect((await db('compras').where({ id: c.id }).first()).eliminado_en).toBeTruthy();
+    expect(await db('compras').where({ id: c.id }).first()).toBeUndefined();
     const log = await db('bitacora').orderBy('id', 'desc').first();
     expect(log.accion).toContain('T3 Harina');
     await send(admin, 'delete', `/api/compras/${c.id}`).expect(404);
@@ -45,20 +45,20 @@ describe('Fase 3 · A2 borrar compras', () => {
 });
 
 describe('Fase 3 · A3 borrar insumos', () => {
-  it('con compras lo oculta de la lista sin desactivarlo', async () => {
+  it('con compras lo borra junto con ellas', async () => {
     const ins = (await send(admin, 'post', '/api/insumos', { nombre: 'T3 Leche', unidad: 'L' }).expect(201)).body;
     await send(admin, 'post', '/api/compras', { insumoId: ins.id, cantidad: 3, unidad: 'L', costo: 9000 }).expect(201);
     await send(admin, 'delete', `/api/insumos/${ins.id}`).expect(200, { ok: true });
     expect((await admin.get('/api/insumos')).body.find(i => i.id === ins.id)).toBeUndefined();
-    expect((await db('insumos').where({ id: ins.id }).first()).eliminado_en).toBeTruthy();
+    expect(await db('insumos').where({ id: ins.id }).first()).toBeUndefined();
+    expect(await db('compras').where({ insumo_id: ins.id })).toHaveLength(0);
     await send(admin, 'post', '/api/compras', { insumoId: ins.id, cantidad: 1, unidad: 'L' }).expect(400);
   });
 
-  it('sin compras también lo oculta sin borrarlo', async () => {
+  it('sin compras también lo borra', async () => {
     const ins = (await send(admin, 'post', '/api/insumos', { nombre: 'T3 Sal', unidad: 'kg' }).expect(201)).body;
     await send(admin, 'delete', `/api/insumos/${ins.id}`).expect(200, { ok: true });
-    expect((await db('insumos').where({ id: ins.id }).first()).eliminado_en).toBeTruthy();
-    expect((await admin.get('/api/insumos?eliminados=1')).body.find(i => i.id === ins.id).eliminadoEn).toEqual(expect.any(String));
+    expect(await db('insumos').where({ id: ins.id }).first()).toBeUndefined();
   });
 
   it('usado por platos: 409 con todos los nombres', async () => {

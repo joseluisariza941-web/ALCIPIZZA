@@ -9,15 +9,15 @@ import { exito, toastError } from './toast.js';
 
 const VACIO = { total: 0, pagina: 1, porPagina: 20, paginas: 1, facturas: [] };
 
-/** Historial de todas las tirillas, con buscador, fechas y paginado. @param {{ archivados?: string }} p */
-export default function Facturas({ archivados = '' }) {
+/** Historial de todas las tirillas, con buscador, fechas y paginado. */
+export default function Facturas() {
   const [q, setQ] = useState('');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [pagina, setPagina] = useState(1);
   const [abierta, setAbierta] = useState(/** @type {any} */ (null));
   const [archivando, setArchivando] = useState(false);
-  const r = useCarga(`/api/facturas?${qsFacturas({ q, desde, hasta, pagina }, archivados)}`, /** @type {any} */ (VACIO));
+  const r = useCarga(`/api/facturas?${qsFacturas({ q, desde, hasta, pagina })}`, /** @type {any} */ (VACIO));
   const d = { ...VACIO, ...r.data };
   async function archivarTodo() {
     try {
@@ -63,7 +63,7 @@ export default function Facturas({ archivados = '' }) {
         <Modal>
           <div className="card" role="dialog" aria-label="Archivar facturas">
             <h3>Archivar todas las facturas</h3>
-            <p className="sm">La lista quedará vacía. <b>No se borra nada:</b> las facturas archivadas se ven con el filtro "Todo el histórico" o "Solo archivado" en Reporte.</p>
+            <p className="sm">La lista quedará vacía. Los pedidos y las ventas del reporte no se tocan.</p>
             <div className="row" style={{ marginTop: '.8rem' }}>
               <button className="btn s y" onClick={() => setArchivando(false)}>Cancelar</button>
               <button className="btn s" style={{ background: '#c4161c', color: '#fff' }} onClick={archivarTodo}>Archivar todo</button>

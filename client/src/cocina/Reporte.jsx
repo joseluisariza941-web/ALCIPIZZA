@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Medio from '../components/Medio.jsx';
 import { useCarga } from './hooks.js';
 import { fd, money, rangoSemana } from './util.js';
-import { ARCHIVADOS, diasDelRango, estrellas, filtrarVentas, kpis, qsReporte } from './reporte.js';
+import { diasDelRango, estrellas, filtrarVentas, kpis, qsReporte } from './reporte.js';
 import { HistorialCompras } from './Inventario.jsx';
 import Facturas from './Facturas.jsx';
 import { ReiniciarReportes } from './Ajustes.jsx';
@@ -54,10 +54,9 @@ function HistorialVentas({ pedidos }) {
 export default function Reporte() {
   const semana = rangoSemana();
   const [r, setR] = useState(semana);
-  const [arch, setArch] = useState('');
   const [vista, setVista] = useState('resumen');
   const [reiniciando, setReiniciando] = useState(false);
-  const qs = qsReporte(r, arch);
+  const qs = qsReporte(r);
   const rep = useCarga(`/api/reportes/ventas?${qs}`, /** @type {any} */ (VACIO));
   const ped = useCarga(`/api/pedidos?${qs}`, /** @type {any[]} */ ([]));
   const com = useCarga(`/api/compras?${qs}`, /** @type {any[]} */ ([]));
@@ -87,14 +86,9 @@ export default function Reporte() {
           <label style={{ margin: 0 }}>Desde<input type="date" value={r.desde} max={r.hasta} onChange={fecha('desde')} /></label>
           <label style={{ margin: 0 }}>Hasta<input type="date" value={r.hasta} min={r.desde} onChange={fecha('hasta')} /></label>
         </>}
-        <label style={{ margin: 0 }}>Mostrar
-          <select aria-label="Archivados" value={arch} onChange={e => setArch(e.target.value)}>
-            {ARCHIVADOS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </label>
       </div>
       {reiniciando && <ReiniciarReportes onCerrar={() => setReiniciando(false)} onListo={() => { rep.recargar(); ped.recargar(); com.recargar(); }} />}
-      {vista === 'facturas' && <Facturas archivados={arch} />}
+      {vista === 'facturas' && <Facturas />}
       {vista === 'resumen' && <>
       <div className="stars">
         <Estrella e={est.plato} bebida={false} titulo="Plato estrella" />

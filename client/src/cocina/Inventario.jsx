@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useCarga } from './hooks.js';
-import { fd, fmtStock, money, nivel, stockBajo } from './util.js';
+import { fd, fmtStock, money, nivel, stockBajo, textoEliminar } from './util.js';
 import { filtrarCompras, nombreSurtidor, surtidorCompra, totalInvertido, ultimaCompra, validarCompra } from './inventario.js';
 import { aviso, exito, toastError } from './toast.js';
 import SelectUnidad from './SelectUnidad.jsx';
 import MedidasPropias from './MedidasPropias.jsx';
-import FiltroEliminados, { textoOcultar } from './FiltroEliminados.jsx';
 
 const VACIO = { nombre: '', tipo: 'insumo', cantidad: '', unidad: 'und', costo: '', surtidor: 'tienda' };
 
 /**
  * Historial de compras con buscador (hc original). Se reutiliza en Reporte.
- * Con `onAnular` cada compra activa trae el botón "Anular".
+ * Con `onAnular` cada compra trae el botón "Eliminar".
  */
 export function HistorialCompras({ compras, onAnular }) {
   const [q, setQ] = useState('');
@@ -26,7 +25,7 @@ export function HistorialCompras({ compras, onAnular }) {
           {l.length ? l.map(c => (
             <tr key={c.id}><td>{fd(c.fecha)}</td><td>{c.insumo?.nombre}</td><td>{c.cantidad} {c.unidad}</td><td>{money(c.costo)}</td>
               <td>{surtidorCompra(c)}</td><td>{c.registradoPor?.nombre || ''}</td>
-              {onAnular && <td>{c.archivadoEn ? <span className="bd">Archivada</span> : <button className="btn s" onClick={() => onAnular(c)}>Anular</button>}</td>}</tr>
+              {onAnular && <td><button className="btn s" onClick={() => onAnular(c)}>Eliminar</button></td>}</tr>
           )) : <tr><td colSpan={onAnular ? 7 : 6}>Sin compras registradas</td></tr>}
         </tbody>
       </table>
@@ -69,8 +68,6 @@ export default function Inventario() {
   const ins = useCarga('/api/insumos', /** @type {any[]} */ ([]));
   const com = useCarga('/api/compras', /** @type {any[]} */ ([]));
   const sur = useCarga('/api/surtidores', /** @type {any[]} */ ([]));
-  const [periodo, setPeriodo] = useState(/** @type {'actual'|'todo'|'archivadas'} */ ('actual'));
-  const hist = useCarga(periodo === 'actual' ? null : `/api/compras?archivados=${periodo === 'todo' ? 'incluir' : 'solo'}`, /** @type {any[]} */ ([]));
   const [enUso, setEnUso] = useState(/** @type {null|{x:any, detalles:any[]}} */ (null));
   const [f, setF] = useState(VACIO);
   const set = k => e => setF({ ...f, [k]: e.target.value });
@@ -84,10 +81,10 @@ export default function Inventario() {
     ins.recargar();
   }
 
-  const recargarTodo = () => { ins.recargar(); com.recargar(); if (periodo !== 'actual') hist.recargar(); };
+  const recargarTodo = () => { ins.recargar(); com.recargar(); };
 
   async function onBorrar(x) {
-    if (!confirm(textoOcultar(`"${x.nombre}" del inventario`))) return;
+    if (!confirm(textoEliminar(`"${x.nombre}" del inventario`))) return;
     try { await api.del(`/api/insumos/${x.id}`); setEnUso(null); exito('Insumo eliminado'); } catch (e) {
       if (e?.status === 409 && e.data?.code === 'EN_USO') setEnUso({ x, detalles: e.data.detalles ?? [] });
       else toastError(e);
@@ -99,16 +96,16 @@ export default function Inventario() {
     if (!enUso) return;
     const { x, detalles } = enUso;
     const platos = [...new Set(detalles.map(d => d.plato))].join(', ');
-    if (!confirm(`Se quitará "${x.nombre}" de las recetas de: ${platos}. Esos platos dejarán de descontarlo del inventario y el insumo se ocultará (se puede restaurar). ¿Continuar?`)) return;
+    if (!confirm(`Se quitará "${x.nombre}" de las recetas de: ${platos}. Esos platos dejarán de descontarlo del inventario y el insumo se borrará definitivamente, con sus compras. ¿Continuar?`)) return;
     try { await api.del(`/api/insumos/${x.id}?forzar=1`); setEnUso(null); exito('Insumo eliminado'); } catch (e) { toastError(e); }
     recargarTodo();
   }
 
   async function anular(c) {
-    if (!confirm(`¿Anular esta compra de ${c.insumo?.nombre ?? 'producto'}?
+    if (!confirm(`¿Eliminar esta compra de ${c.insumo?.nombre ?? 'producto'}?
 
-Se resta del stock. Queda en "Ver anuladas" y se puede restaurar.`)) return;
-    try { await api.del(`/api/compras/${c.id}`); exito('Compra anulada'); } catch (e) { toastError(e); }
+Se resta del stock y se borra definitivamente.`)) return;
+    try { await api.del(`/api/compras/${c.id}`); exito('Compra eliminada'); } catch (e) { toastError(e); }
     recargarTodo();
   }
 
@@ -153,20 +150,12 @@ Se resta del stock. Queda en "Ver anuladas" y se puede restaurar.`)) return;
           <button className="btn s" onClick={() => setEnUso(null)}>Cancelar</button>
         </div>
       )}
-      <FiltroEliminados ruta="/api/insumos" nombre={x => `${x.nombre} (${x.tipo === 'salsa' ? 'salsa' : 'insumo'})`} version={ins.data} onRestaurado={recargarTodo} />
       <div className="card scr" style={{ marginBottom: '1rem' }}><h3>Insumos</h3><TablaInsumos lista={ins.data.filter(x => x.tipo !== 'salsa')} {...props} /></div>
       <div className="card scr" style={{ marginBottom: '1rem' }}><h3>Salsas</h3><TablaInsumos lista={ins.data.filter(x => x.tipo === 'salsa')} {...props} /></div>
       <MedidasPropias />
       <div className="card scr">
         <h3>Historial de compras</h3>
-        <div className="row" style={{ margin: '.4rem 0' }}>
-          {[['actual', 'Periodo actual'], ['todo', 'Todo'], ['archivadas', 'Archivadas']].map(([k, t]) => (
-            <button key={k} className={`btn s ${periodo === k ? 'y' : ''}`} aria-pressed={periodo === k} onClick={() => setPeriodo(/** @type {any} */ (k))}>{t}</button>
-          ))}
-        </div>
-        <HistorialCompras compras={periodo === 'actual' ? com.data : hist.data} onAnular={anular} />
-        <FiltroEliminados ruta="/api/compras" etiqueta="Ver anuladas" version={com.data} onRestaurado={recargarTodo}
-          nombre={c => `${c.insumo?.nombre ?? 'Compra'} · ${c.cantidad} ${c.unidad} · ${money(c.costo)}`} />
+        <HistorialCompras compras={com.data} onAnular={anular} />
       </div>
     </>
   );
