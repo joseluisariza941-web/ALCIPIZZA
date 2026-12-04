@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Alci\Rutas;
 
 use Alci\Core\{Auth, Db, Fmt, HttpError, RateLimit, Request, Respuesta, Router, Sesion, V};
-use Alci\Servicios\{Archivo, Bitacora, Config, Horario, Puntos, Rango, Suscripcion};
+use Alci\Servicios\{Bitacora, Config, Horario, Puntos, Rango, Suscripcion};
 use Alci\Servicios\Pedidos as P;
 
 /** Igual que routes/pedidos.js. */
@@ -172,17 +172,21 @@ final class Pedidos
         });
 
         $r->get('/api/pedidos', function (Request $req) {
-            Auth::rol($req, 'cocina', 'mesera');
+            $user = Auth::rol($req, 'cocina', 'mesera', 'ayudante');
+            $ayudante = $user['rol'] === 'ayudante';
             $f = Rango::validar($req->query);
             if (array_key_exists('estado', $req->query)) {
                 $f['estado'] = V::enumeracion($req->query, 'estado', self::ESTADOS,
                     'Invalid option: expected one of ' . implode('|', array_map(fn($e) => "\"$e\"", self::ESTADOS)));
             }
             ['desde' => $desde, 'hasta' => $hasta] = Rango::rango($f, true);
-            $where = 'p.creado_en >= ? AND p.creado_en < ?' . Archivo::condicion($req, false, true, 'p.');
+            $where = 'p.creado_en >= ? AND p.creado_en < ?';
             $p = [Fmt::sql($desde), Fmt::sql($hasta)];
             if (isset($f['estado'])) { $where .= ' AND p.estado = ?'; $p[] = $f['estado']; }
-            return P::cargarPedidos($where, $p);
+            // El ayudante de cocina solo ve lo que está por preparar o listo para entregar, y sin dinero.
+            if ($ayudante) $where .= " AND p.estado IN ('nuevo', 'preparando', 'listo')";
+            $lista = P::cargarPedidos($where, $p);
+            return $ayudante ? array_map([P::class, 'paraAyudante'], $lista) : $lista;
         });
 
         // Tirilla del cliente (con token) o consulta del personal.
@@ -267,7 +271,7 @@ final class Pedidos
         });
 
         $r->patch('/api/pedidos/:id/estado', function (Request $req, array $params) {
-            $user = Auth::rol($req, 'cocina', 'mesera');
+            $user = Auth::rol($req, 'cocina', 'mesera', 'ayudante');
             $id = P::id($params);
             $estado = V::enumeracion($req->datos(), 'estado', self::ESTADOS, 'Estado no válido');
             $actual = self::existente($id);
@@ -277,6 +281,9 @@ final class Pedidos
                 if (!$entrega && !$cancela) {
                     throw new HttpError(403, 'Solo puedes entregar pedidos listos o cancelar tus pedidos nuevos', 'PROHIBIDO');
                 }
+            }
+            if ($user['rol'] === 'ayudante' && (!in_array($estado, ['preparando', 'listo'], true) || in_array($actual['estado'], ['entregado', 'cancelado'], true))) {
+                throw new HttpError(403, 'Solo puedes marcar los pedidos en preparación o listos', 'PROHIBIDO');
             }
             Db::tx(function () use ($req, $id, $estado, $actual) {
                 // se relee con bloqueo: dos cambios simultáneos no ven la misma fila ni reembolsan dos veces
@@ -290,7 +297,8 @@ final class Pedidos
                 if (in_array($estado, self::DESCUENTAN, true)) P::descontarInventario($id);
                 Bitacora::registrar($req, "Pedido #$id: {$a['estado']} → $estado");
             });
-            return P::cargarPedido($id);
+            $pedido = P::cargarPedido($id);
+            return $user['rol'] === 'ayudante' ? P::paraAyudante($pedido) : $pedido;
         });
 
         $r->post('/api/pedidos/:id/pago', function (Request $req, array $params) {
@@ -303,10 +311,10 @@ final class Pedidos
             $canje = $d['canjearPuntos'] ?? 0;
             if (!is_int($canje) || $canje < 0 || $canje > 1000000) V::fallo('Puntos a canjear no válidos', 'canjearPuntos');
             $actual = self::existente($id);
-            // métodos de pago activos (y no archivados), con su nombre para la bitácora
+            // métodos de pago activos, con su nombre para la bitácora
             $metodos = [];
             foreach ($pagos as $p) {
-                $m = Db::uno('SELECT * FROM metodos_pago WHERE codigo = ? AND eliminado_en IS NULL AND activo = 1', [$p['metodo']]);
+                $m = Db::uno('SELECT * FROM metodos_pago WHERE codigo = ? AND activo = 1', [$p['metodo']]);
                 if (!$m) throw new HttpError(400, 'Método de pago no válido');
                 $metodos[$p['metodo']] = $m;
             }

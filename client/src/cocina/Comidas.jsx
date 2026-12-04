@@ -7,10 +7,10 @@ import { pillIngrediente } from './platos.js';
 import { exito, toastError } from './toast.js';
 import PlatoModal from './PlatoModal.jsx';
 import Extras from './Extras.jsx';
-import FiltroEliminados, { textoOcultar } from './FiltroEliminados.jsx';
+import { textoEliminar } from './util.js';
 
 /** Lista de platos y bebidas (kc0 original). */
-function Platos({ platos, onEditar, onBorrar, onRestaurado }) {
+function Platos({ platos, onEditar, onBorrar }) {
   return (
     <>
       <h2>Comidas</h2>
@@ -41,7 +41,6 @@ function Platos({ platos, onEditar, onBorrar, onRestaurado }) {
         </table>
       </div>
       <button className="btn" onClick={() => onEditar(null)}>+ Nuevo plato</button>
-      <FiltroEliminados ruta="/api/admin/platos" nombre={p => p.nombre} version={platos} onRestaurado={onRestaurado} />
     </>
   );
 }
@@ -56,7 +55,7 @@ export default function Comidas() {
   const recargar = () => { pl.recargar(); ex.recargar(); };
 
   async function borrar(p) {
-    if (!confirm(textoOcultar('este plato'))) return;
+    if (!confirm(textoEliminar('este plato'))) return;
     try { await api.del(`/api/admin/platos/${p.id}`); exito('Plato eliminado'); } catch (e) { toastError(e); }
     pl.recargar();
   }
@@ -69,7 +68,7 @@ export default function Comidas() {
       </div>
       {ct === 'x'
         ? <Extras extras={ex.data} platos={pl.data} insumos={ins.data} recargar={recargar} />
-        : <Platos platos={pl.data} onEditar={setEditando} onBorrar={borrar} onRestaurado={recargar} />}
+        : <Platos platos={pl.data} onEditar={setEditando} onBorrar={borrar} />}
       {editando !== undefined && (
         <PlatoModal plato={editando} platos={pl.data} extras={ex.data} insumos={ins.data}
           onCerrar={() => setEditando(undefined)} onGuardado={() => { setEditando(undefined); pl.recargar(); }} />

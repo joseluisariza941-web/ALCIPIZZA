@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Alci\Rutas;
 
 use Alci\Core\{Auth, Db, Fmt, HttpError, Request, Respuesta, Router};
-use Alci\Servicios\{Archivo, Bitacora, Config, Esquema as Z, Rango};
+use Alci\Servicios\{Bitacora, Config, Esquema as Z, Rango};
 
 /** Configuración general, métodos de pago y reportes (rol cocina). Igual que routes/ajustes.js (montado en /api). */
 final class Ajustes
@@ -71,11 +71,11 @@ final class Ajustes
         }
     }
 
-    /** El sonido debe ser uno integrado o uno propio vigente (u<id>, no archivado). */
+    /** El sonido debe ser uno integrado o uno propio existente (u<id>). */
     private static function revisarSonido(string $id): void
     {
         $ok = in_array($id, Config::SONIDOS, true)
-            || (preg_match('/^u(\d+)$/', $id, $m) && Db::valor('SELECT id FROM sonidos WHERE id = ? AND eliminado_en IS NULL', [(int) $m[1]]) !== null);
+            || (preg_match('/^u(\d+)$/', $id, $m) && Db::valor('SELECT id FROM sonidos WHERE id = ?', [(int) $m[1]]) !== null);
         if (!$ok) throw new HttpError(400, 'Sonido no válido (' . implode(', ', Config::SONIDOS) . ' o uno propio)', 'VALIDACION', [['path' => ['sonido'], 'message' => 'Sonido no válido']]);
     }
 
@@ -100,15 +100,15 @@ final class Ajustes
         return [$mime, "data:$mime;base64," . base64_encode($bin)];
     }
 
-    private static function sonido(int $id, bool $incluirEliminados = false): ?array
+    private static function sonido(int $id): ?array
     {
-        return Db::uno('SELECT * FROM sonidos WHERE id = ?' . ($incluirEliminados ? '' : ' AND eliminado_en IS NULL'), [$id]);
+        return Db::uno('SELECT * FROM sonidos WHERE id = ?', [$id]);
     }
 
     private static function aSonido(array $s): array
     {
-        return Archivo::marcar(['id' => (int) $s['id'], 'codigo' => 'u' . $s['id'], 'nombre' => $s['nombre'], 'mime' => $s['mime'],
-            'creadoEn' => Fmt::iso($s['creado_en'])], $s);
+        return ['id' => (int) $s['id'], 'codigo' => 'u' . $s['id'], 'nombre' => $s['nombre'], 'mime' => $s['mime'],
+            'creadoEn' => Fmt::iso($s['creado_en'])];
     }
 
     /** Imagen del QR: URL https o data URL png/jpeg/webp/gif (máximo 700.000 caracteres, lo valida el esquema). */
@@ -155,9 +155,9 @@ final class Ajustes
         ]);
     }
 
-    private static function metodo(string $codigo, bool $incluirEliminados = false): ?array
+    private static function metodo(string $codigo): ?array
     {
-        return Db::uno('SELECT * FROM metodos_pago WHERE codigo = ?' . ($incluirEliminados ? '' : ' AND eliminado_en IS NULL'), [$codigo]);
+        return Db::uno('SELECT * FROM metodos_pago WHERE codigo = ?', [$codigo]);
     }
 
     /** b.nombre.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8) || 'mp' */
@@ -201,17 +201,16 @@ final class Ajustes
             return $cfg ?: new \stdClass();
         });
 
-        // Sonidos de aviso propios: el audio vive en la base (data URL), nunca en archivos. Se archivan, no se borran.
+        // Sonidos de aviso propios: el audio vive en la base (data URL), nunca en archivos. Se borran de verdad al eliminarlos.
         $r->get('/api/sonidos', function (Request $req) {
             Auth::rol($req, 'cocina');
-            $filas = Db::todos('SELECT id, nombre, mime, creado_en, eliminado_en FROM sonidos WHERE eliminado_en IS '
-                . (Archivo::eliminados($req) === 'eliminados' ? 'NOT NULL' : 'NULL') . ' ORDER BY id');
+            $filas = Db::todos('SELECT id, nombre, mime, creado_en FROM sonidos ORDER BY id');
             return array_map([self::class, 'aSonido'], $filas);
         });
 
         $r->get('/api/sonidos/:id/audio', function (Request $req, array $p) {
             Auth::rol($req, 'cocina');
-            $s = self::sonido((int) $p['id'], true);
+            $s = self::sonido((int) $p['id']);
             if (!$s) throw new HttpError(404, 'Sonido no encontrado');
             return ['id' => (int) $s['id'], 'mime' => $s['mime'], 'audioUrl' => $s['audio']];
         });
@@ -242,49 +241,34 @@ final class Ajustes
             Auth::rol($req, 'cocina');
             $s = self::sonido((int) $p['id']);
             if (!$s) throw new HttpError(404, 'Sonido no encontrado');
-            Db::ejecutar('UPDATE sonidos SET eliminado_en = NOW() WHERE id = ?', [$s['id']]);
+            Db::ejecutar('DELETE FROM sonidos WHERE id = ?', [$s['id']]);
             $cfg = Config::leer();
             if (($cfg['sonido'] ?? null) === 'u' . $s['id']) { $cfg['sonido'] = 'campana'; Config::guardar($cfg); }
-            Bitacora::registrar($req, "Archivó el sonido {$s['nombre']}");
+            Bitacora::registrar($req, "Eliminó el sonido {$s['nombre']}");
             return ['ok' => true];
-        });
-
-        $r->post('/api/sonidos/:id/restaurar', function (Request $req, array $p) {
-            Auth::rol($req, 'cocina');
-            $s = self::sonido((int) $p['id'], true);
-            if (!$s || empty($s['eliminado_en'])) throw new HttpError(404, 'Sonido no encontrado');
-            Db::ejecutar('UPDATE sonidos SET eliminado_en = NULL WHERE id = ?', [$s['id']]);
-            Bitacora::registrar($req, "Restauró el sonido {$s['nombre']}");
-            return self::aSonido(self::sonido((int) $s['id']));
         });
 
         $r->get('/api/metodos-pago', function (Request $req) {
             Auth::rol($req, 'cocina');
-            return Config::metodosPago(false, Archivo::eliminados($req) === 'eliminados');
+            return Config::metodosPago();
         });
 
         $r->post('/api/metodos-pago', function (Request $req) {
             Auth::rol($req, 'cocina');
             $b = Z::validar(self::metodoNuevoSchema(), $req->body);
-            $anterior = Db::uno('SELECT * FROM metodos_pago WHERE LOWER(nombre) = ? LIMIT 1', [mb_strtolower($b['nombre'])]);
-            if ($anterior && empty($anterior['eliminado_en'])) throw new HttpError(409, 'Ya existe un método de pago con ese nombre');
+            if (Db::valor('SELECT codigo FROM metodos_pago WHERE LOWER(nombre) = ? LIMIT 1', [mb_strtolower($b['nombre'])]) !== null) {
+                throw new HttpError(409, 'Ya existe un método de pago con ese nombre');
+            }
             $fila = [
                 'nombre' => $b['nombre'], 'numero' => ($b['numero'] ?? '') === '' ? null : $b['numero'],
                 'qr_url' => self::revisarQr($b['qrUrl'] ?? null), 'activo' => (int) $b['activo'],
             ];
-            if ($anterior) {
-                $codigo = $anterior['codigo'];
-                Db::actualizar('metodos_pago', [...$fila, 'eliminado_en' => null], 'codigo = ?', [$codigo]);
-                $accion = 'Restauró';
-            } else {
-                $base = self::codigoBase($b['nombre']);
-                $codigo = $base;
-                for ($i = 2; Db::valor('SELECT codigo FROM metodos_pago WHERE codigo = ?', [$codigo]) !== null; $i++) $codigo = substr($base, 0, 8) . $i;
-                $orden = Db::valor('SELECT MAX(orden) FROM metodos_pago');
-                Db::insertar('metodos_pago', [...$fila, 'codigo' => $codigo, 'orden' => ($orden === null ? -1 : (int) $orden) + 1]);
-                $accion = 'Creó';
-            }
-            Bitacora::registrar($req, "$accion el método de pago {$b['nombre']}");
+            $base = self::codigoBase($b['nombre']);
+            $codigo = $base;
+            for ($i = 2; Db::valor('SELECT codigo FROM metodos_pago WHERE codigo = ?', [$codigo]) !== null; $i++) $codigo = substr($base, 0, 8) . $i;
+            $orden = Db::valor('SELECT MAX(orden) FROM metodos_pago');
+            Db::insertar('metodos_pago', [...$fila, 'codigo' => $codigo, 'orden' => ($orden === null ? -1 : (int) $orden) + 1]);
+            Bitacora::registrar($req, "Creó el método de pago {$b['nombre']}");
             return Respuesta::con(201, Config::aMetodo(self::metodo($codigo)));
         });
 
@@ -293,19 +277,10 @@ final class Ajustes
             $codigo = mb_substr((string) $p['codigo'], 0, 10);
             $m = self::metodo($codigo);
             if (!$m) throw new HttpError(404, 'Método de pago no encontrado');
-            Db::ejecutar('UPDATE metodos_pago SET eliminado_en = NOW() WHERE codigo = ?', [$codigo]);
+            // Borrado real: los pedidos que lo usaron quedan "Sin método" (SET NULL); el monto cobrado no cambia.
+            Db::ejecutar('DELETE FROM metodos_pago WHERE codigo = ?', [$codigo]);
             Bitacora::registrar($req, "Eliminó el método de pago {$m['nombre']}");
             return ['ok' => true];
-        });
-
-        $r->post('/api/metodos-pago/:codigo/restaurar', function (Request $req, array $p) {
-            Auth::rol($req, 'cocina');
-            $codigo = mb_substr((string) $p['codigo'], 0, 10);
-            $m = self::metodo($codigo, true);
-            if (!$m || empty($m['eliminado_en'])) throw new HttpError(404, 'Método de pago no encontrado');
-            Db::ejecutar('UPDATE metodos_pago SET eliminado_en = NULL WHERE codigo = ?', [$codigo]);
-            Bitacora::registrar($req, "Restauró el método de pago {$m['nombre']}");
-            return Config::aMetodo(self::metodo($codigo));
         });
 
         $r->put('/api/metodos-pago/:codigo', function (Request $req, array $p) {
@@ -327,12 +302,9 @@ final class Ajustes
         $r->get('/api/reportes/ventas', function (Request $req) {
             Auth::rol($req, 'cocina');
             $f = Rango::rango(Rango::validar($req->query), true);
-            $arch = Archivo::archivados($req);
-            $condP = $arch === 'solo' ? ' AND p.archivado_en IS NOT NULL' : ($arch === 'activos' ? ' AND p.archivado_en IS NULL' : '');
-            $condC = $arch === 'solo' ? ' AND c.archivado_en IS NOT NULL' : ($arch === 'activos' ? ' AND c.archivado_en IS NULL' : '');
             $d = Fmt::sql($f['desde']);
             $h = Fmt::sql($f['hasta']);
-            $ventas = "FROM pedidos p %s WHERE p.creado_en >= ? AND p.creado_en < ? AND p.estado <> 'cancelado'$condP";
+            $ventas = "FROM pedidos p %s WHERE p.creado_en >= ? AND p.creado_en < ? AND p.estado <> 'cancelado'";
             $tot = Db::uno('SELECT COALESCE(SUM(p.total),0) AS total, COUNT(*) AS pedidos,
                 COALESCE(SUM(CASE WHEN p.pago_estado = \'pagado\' THEN p.total ELSE 0 END),0) AS cobrado,
                 COALESCE(SUM(CASE WHEN p.origen = \'web\' THEN 1 ELSE 0 END),0) AS web ' . sprintf($ventas, ''), [$d, $h]);
@@ -352,7 +324,7 @@ final class Ajustes
                 . ' GROUP BY m.nombre ORDER BY `total` DESC', [$d, $h]);
             $porDia = Db::todos("SELECT DATE_FORMAT(DATE(p.creado_en), '%Y-%m-%d') AS fecha, SUM(p.total) AS total "
                 . sprintf($ventas, '') . " GROUP BY DATE_FORMAT(DATE(p.creado_en), '%Y-%m-%d') ORDER BY `fecha` ASC", [$d, $h]);
-            $compras = Db::valor('SELECT COALESCE(SUM(costo),0) AS total FROM compras c WHERE c.fecha >= ? AND c.fecha < ? AND c.eliminado_en IS NULL' . $condC, [$d, $h]);
+            $compras = Db::valor('SELECT COALESCE(SUM(costo),0) AS total FROM compras c WHERE c.fecha >= ? AND c.fecha < ?', [$d, $h]);
             return [
                 'total' => self::n($tot['total']), 'pedidos' => self::n($tot['pedidos']),
                 'cobrado' => self::n($tot['cobrado']), 'porCobrar' => Fmt::num(self::n($tot['total']) - self::n($tot['cobrado'])),

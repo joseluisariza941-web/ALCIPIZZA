@@ -65,17 +65,12 @@ describe('Combos (cocina)', () => {
     expect(b).not.toHaveProperty('media');
   });
 
-  it('elimina (archiva) con confirmación y lo restaura desde "Ver combos eliminados"', async () => {
-    const f = mockApi({ ...base, 'GET /api/combos': solo([COMBO], [{ ...COMBO, id: 6, nombre: 'Combo viejo', eliminadoEn: '2026-11-20T15:00:00Z' }]),
-      'DELETE /api/combos/5': { ok: true }, 'POST /api/combos/6/restaurar': { id: 6 } });
+  it('elimina de verdad con confirmación', async () => {
+    const f = mockApi({ ...base, 'GET /api/combos': [COMBO], 'DELETE /api/combos/5': { ok: true } });
     renderWith(<Combos />);
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
-    expect(confirm).toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('no se puede deshacer'));
     await vi.waitFor(() => expect(llamada(f, 'DELETE', '/api/combos/5')).toBeTruthy());
-    await userEvent.click(screen.getByRole('button', { name: 'Ver combos eliminados' }));
-    const fila = (await screen.findByText('Combo viejo')).closest('tr');
-    await userEvent.click(within(fila).getByRole('button', { name: 'Restaurar' }));
-    await vi.waitFor(() => expect(llamada(f, 'POST', '/api/combos/6/restaurar')).toBeTruthy());
   });
 });
 

@@ -5,23 +5,21 @@ namespace Alci\Servicios;
 
 use Alci\Core\Db;
 use Alci\Core\Fmt;
-use Alci\Servicios\Archivo;
 
 /** Igual que services/menu.js. */
 final class Menu
 {
     /** Platos con todo su detalle (filas internas: incluyen insumoId, multiplicador, unidadInsumo…). */
-    public static function cargarPlatos(bool $soloActivos = false, ?array $ids = null, bool $soloEliminados = false): array
+    public static function cargarPlatos(bool $soloActivos = false, ?array $ids = null): array
     {
         $sql = "SELECT p.id, p.nombre, p.emoji, p.imagen_version, p.activo,
             CASE WHEN LEFT(p.imagen_url, 5) = 'data:' THEN NULL ELSE p.imagen_url END AS imagen_url,
-            CASE WHEN LEFT(p.imagen_url, 5) = 'data:' THEN SUBSTRING_INDEX(SUBSTRING(p.imagen_url, 6, 40), ';', 1) END AS imagen_mime, p.orden, p.eliminado_en, c.nombre AS categoria,
+            CASE WHEN LEFT(p.imagen_url, 5) = 'data:' THEN SUBSTRING_INDEX(SUBSTRING(p.imagen_url, 6, 40), ';', 1) END AS imagen_mime, p.orden, c.nombre AS categoria,
             p.tipo_bebida_id, tb.nombre AS tipo_bebida_nombre, tb.media_tipo AS tipo_bebida_media_tipo,
             tb.media_version AS tipo_bebida_media_version, (tb.media_url IS NOT NULL) AS tipo_bebida_tiene_media
             FROM platos p JOIN categorias c ON c.id = p.categoria_id
             LEFT JOIN tipos_bebida tb ON tb.id = p.tipo_bebida_id WHERE 1=1";
         $p = [];
-        $sql .= $soloEliminados ? ' AND p.eliminado_en IS NOT NULL' : ' AND p.eliminado_en IS NULL';
         if ($soloActivos) $sql .= ' AND p.activo = 1';
         if ($ids !== null) {
             if (!$ids) return [];
@@ -37,12 +35,12 @@ final class Menu
         $variantes = Db::todos("SELECT * FROM plato_variantes WHERE plato_id IN ($in) ORDER BY orden, id", $pid);
         $ingredientes = Db::todos("SELECT pi.plato_id, pi.insumo_id, pi.cantidad, pi.unidad, i.nombre, i.unidad AS unidadInsumo
             FROM plato_ingredientes pi JOIN insumos i ON i.id = pi.insumo_id
-            WHERE i.eliminado_en IS NULL AND pi.plato_id IN ($in) ORDER BY i.id", $pid);
+            WHERE pi.plato_id IN ($in) ORDER BY i.id", $pid);
         $salsas = Db::todos("SELECT ps.plato_id, ps.insumo_id, i.nombre
             FROM plato_salsas ps JOIN insumos i ON i.id = ps.insumo_id
-            WHERE i.eliminado_en IS NULL AND ps.plato_id IN ($in) ORDER BY i.id", $pid);
+            WHERE ps.plato_id IN ($in) ORDER BY i.id", $pid);
         $extras = Db::todos("SELECT pe.plato_id, e.* FROM plato_extras pe JOIN extras e ON e.id = pe.extra_id
-            WHERE e.eliminado_en IS NULL AND pe.plato_id IN ($in) ORDER BY e.id", $pid);
+            WHERE pe.plato_id IN ($in) ORDER BY e.id", $pid);
 
         $de = fn(array $filas, int $id) => array_values(array_filter($filas, fn($f) => (int) $f['plato_id'] === $id));
         return array_map(function ($p) use ($variantes, $ingredientes, $salsas, $extras, $de) {
@@ -54,7 +52,6 @@ final class Menu
                 'imagen_url' => $subida ? Medios::url('plato', $id, $p['imagen_version']) : $p['imagen_url'],
                 'imagen_tipo' => $subida ? Medios::tipoDeMime($p['imagen_mime']) : null,
                 'activo' => (bool) (int) $p['activo'], 'orden' => (int) $p['orden'], 'categoria' => $p['categoria'],
-                'eliminado_en' => $p['eliminado_en'],
                 'tipoBebidaId' => $p['tipo_bebida_id'] !== null ? (int) $p['tipo_bebida_id'] : null,
                 'tipoBebida' => $p['tipo_bebida_id'] !== null ? [
                     'id' => (int) $p['tipo_bebida_id'], 'nombre' => $p['tipo_bebida_nombre'],
@@ -78,13 +75,12 @@ final class Menu
 
     public static function extraCompleto(array $e): array
     {
-        $r = [
+        return [
             'id' => (int) $e['id'], 'nombre' => $e['nombre'],
             'insumoId' => isset($e['insumo_id']) ? (int) $e['insumo_id'] : null,
             'cantidad' => Fmt::num($e['cantidad'] ?? null), 'unidad' => $e['unidad'] ?? null,
             'precio' => Fmt::num($e['precio']), 'grupo' => ($e['grupo'] ?? '') ?: null,
         ];
-        return Archivo::marcar($r, $e);
     }
 
     private static function extraCorto(array $e): array
@@ -125,7 +121,7 @@ final class Menu
     /** Plato completo para administración. */
     public static function admin(array $p): array
     {
-        $r = [
+        return [
             'id' => $p['id'], 'nombre' => $p['nombre'], 'emoji' => $p['emoji'] ?? null, 'imagenUrl' => $p['imagen_url'] ?: null, 'imagenTipo' => $p['imagen_tipo'],
             'categoria' => $p['categoria'], 'activo' => $p['activo'], 'orden' => $p['orden'],
             'tipoBebidaId' => $p['tipoBebidaId'],
@@ -137,6 +133,5 @@ final class Menu
             'salsas' => $p['salsas'],
             'extras' => array_map([self::class, 'extraCorto'], $p['extras']),
         ];
-        return Archivo::marcar($r, $p);
     }
 }

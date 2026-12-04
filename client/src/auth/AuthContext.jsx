@@ -13,7 +13,7 @@ export const AuthContext = createContext(/** @type {any} */ (null));
 export const useAuth = () => useContext(AuthContext);
 
 /** Panel de inicio de cada rol. */
-export const INICIO = { cocina: '/cocina', mesera: '/mesera', dev: '/dev', superadmin: '/cocina' };
+export const INICIO = { cocina: '/cocina', mesera: '/mesera', ayudante: '/ayudante', dev: '/dev', superadmin: '/cocina' };
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(/** @type {Usuario|null} */ (null));

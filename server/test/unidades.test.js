@@ -79,22 +79,25 @@ describe('Unidades de medida', () => {
     await send(admin, 'post', '/api/insumos', { nombre: 'Raro de prueba', tipo: 'insumo', unidad: 'inventada' }).expect(400);
   });
 
-  it('se archiva (no se borra), deja de ofrecerse y se restaura', async () => {
+  it('se borra de verdad solo si no está en uso', async () => {
     const c = await db('unidades_medida').where({ codigo: 'cda' }).first();
-    await send(admin, 'delete', `/api/unidades/${c.id}`).expect(200);
-    expect((await db('unidades_medida').where({ id: c.id }).first()).eliminado_en).toBeTruthy();
-    expect((await admin.get('/api/unidades')).body.some(u => u.codigo === 'cda')).toBe(false);
-    expect((await admin.get('/api/unidades?eliminados=1')).body.map(u => u.codigo)).toEqual(['cda']);
-    await send(admin, 'delete', `/api/unidades/${c.id}`).expect(404);
-    await send(admin, 'delete', '/api/unidades/999999').expect(404);
-    // El código archivado no se puede reutilizar: se pide restaurarlo.
-    await send(admin, 'post', '/api/unidades', medida()).expect(409);
-    // Lo ya registrado con ella sigue funcionando.
+    await send(ana, 'delete', `/api/unidades/${c.id}`).expect(403);
+    // En uso por un insumo: 409 y la medida sigue.
     const ins = await db('insumos').where({ nombre: 'Sirope de prueba' }).first();
     expect(ins.unidad).toBe('cda');
-    await send(admin, 'post', `/api/unidades/${c.id}/restaurar`).expect(200);
-    expect((await admin.get('/api/unidades')).body.some(u => u.codigo === 'cda')).toBe(true);
-    await send(ana, 'delete', `/api/unidades/${c.id}`).expect(403);
+    const uso = await send(admin, 'delete', `/api/unidades/${c.id}`).expect(409);
+    expect(uso.body.code).toBe('EN_USO');
+    expect(await db('unidades_medida').where({ id: c.id }).first()).toBeTruthy();
+    // Sin uso: se borra y el código queda libre.
+    await db('compras').where({ unidad: 'cda' }).del();
+    await db('plato_ingredientes').where({ unidad: 'cda' }).del();
+    await db('insumos').where({ id: ins.id }).del();
+    await send(admin, 'delete', `/api/unidades/${c.id}`).expect(200);
+    expect(await db('unidades_medida').where({ id: c.id }).first()).toBeUndefined();
+    expect((await admin.get('/api/unidades')).body.some(u => u.codigo === 'cda')).toBe(false);
+    await send(admin, 'delete', `/api/unidades/${c.id}`).expect(404);
+    await send(admin, 'delete', '/api/unidades/999999').expect(404);
+    await send(admin, 'post', '/api/unidades', medida()).expect(201);
   });
 });
 

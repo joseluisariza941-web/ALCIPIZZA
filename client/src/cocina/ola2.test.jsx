@@ -21,8 +21,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); document.querySel
 describe('lógica', () => {
   it('queries de reportes y facturas', () => {
     expect(qsReporte({ desde: '2026-11-01', hasta: '2026-11-07' })).toBe('desde=2026-11-01&hasta=2026-11-07');
-    expect(qsReporte({ desde: 'a', hasta: 'b' }, 'solo')).toBe('desde=a&hasta=b&archivados=solo');
-    expect(qsFacturas({ q: ' ana ', pagina: 2 }, 'incluir')).toBe('pagina=2&porPagina=20&q=ana&archivados=incluir');
+    expect(qsFacturas({ q: ' ana ', pagina: 2 })).toBe('pagina=2&porPagina=20&q=ana');
   });
   it('config y límite del QR', () => {
     expect(qrCabe('x'.repeat(700000))).toBe(true);
@@ -73,27 +72,19 @@ describe('Ajustes ola 2', () => {
     expect(cuerpo(f, 'PUT', '/api/metodos-pago/nq').qrUrl).toBeNull();
   });
 
-  it('ver eliminados y restaurar un método', async () => {
-    const f = mockApi(ajustes({ 'GET /api/metodos-pago': (_b, u) => (u.includes('eliminados=1') ? [{ codigo: 'dv', nombre: 'Daviplata' }] : metodos), 'POST /api/metodos-pago/dv/restaurar': { codigo: 'dv' } }));
-    renderWith(<Ajustes />);
-    await userEvent.click(await screen.findByLabelText('Ver eliminados'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Restaurar' }));
-    expect(llamada(f, 'POST', '/api/metodos-pago/dv/restaurar')).toBeTruthy();
-  });
-
   it('reiniciar reportes exige escribir BORRAR y muestra el resultado', async () => {
-    const f = mockApi(ajustes({ 'POST /api/admin/reiniciar-reportes': { ok: true, pedidos: 12, compras: 3, bitacora: 40 } }));
+    const f = mockApi(ajustes({ 'POST /api/admin/reiniciar-reportes': { ok: true, pedidos: 12, compras: 3 } }));
     renderWith(<Ajustes />);
     await userEvent.click(await screen.findByRole('button', { name: 'Reiniciar reportes' }));
     const d = within(screen.getByRole('dialog'));
-    expect(d.getByText(/No se pierde nada/)).toBeInTheDocument();
-    expect(d.getByText(/pedidos en curso no se tocan/)).toBeInTheDocument();
+    expect(d.getByText(/No se puede deshacer/)).toBeInTheDocument();
+    expect(d.getByText(/Los pedidos en curso y los que están por cobrar se quedan/)).toBeInTheDocument();
     const ok = d.getByRole('button', { name: 'Reiniciar reportes' });
     expect(ok).toBeDisabled();
     await userEvent.type(d.getByLabelText(/Escribe BORRAR/), 'BORRAR');
     await userEvent.click(ok);
     expect(cuerpo(f, 'POST', '/api/admin/reiniciar-reportes')).toEqual({ confirmar: 'BORRAR' });
-    expect(await screen.findByText(/Se archivaron 12 pedido/)).toBeInTheDocument();
+    expect(await screen.findByText(/Se borraron 12 pedido/)).toBeInTheDocument();
   });
 });
 
@@ -102,15 +93,6 @@ describe('Reporte ola 2', () => {
   const fact = pedido({ id: 7, cliente: 'Luz', telefono: '3001234567', total: 25000 });
   const rutas = { ...csrf, 'GET /api/reportes/ventas': rep, 'GET /api/pedidos': [], 'GET /api/compras': [], 'GET /api/admin/platos': platos,
     'GET /api/facturas': { total: 1, pagina: 1, porPagina: 20, paginas: 1, facturas: [fact] } };
-
-  it('el filtro de archivados manda archivados a los reportes', async () => {
-    const f = mockApi(rutas);
-    renderWith(<Reporte />);
-    await userEvent.selectOptions(await screen.findByLabelText('Archivados'), 'Solo archivado');
-    await vi.waitFor(() => expect(f.mock.calls.some(([u]) => /reportes\/ventas\?.*archivados=solo/.test(u))).toBe(true));
-    await userEvent.selectOptions(screen.getByLabelText('Archivados'), 'Todo el histórico');
-    await vi.waitFor(() => expect(f.mock.calls.some(([u]) => /pedidos\?.*archivados=incluir/.test(u))).toBe(true));
-  });
 
   it('Facturas: lista, busca y abre el recibo', async () => {
     const f = mockApi(rutas);
@@ -148,10 +130,10 @@ describe('Promociones', () => {
     expect(cuerpo(f, 'POST', '/api/promociones')).toMatchObject({ nombre: 'Combo', alcance: 'categoria', categoria: platos[0].categoria, valor: 15, dias: [4] });
   });
 
-  it('edita, elimina con confirmación y restaura', async () => {
+  it('edita y elimina de verdad con confirmación', async () => {
     vi.stubGlobal('confirm', vi.fn(() => true));
-    const f = mockApi({ ...csrf, 'GET /api/promociones': (_b, u) => (u.includes('eliminados=1') ? [promo] : [promo]), 'GET /api/admin/platos': platos,
-      'PUT /api/promociones/1': promo, 'DELETE /api/promociones/1': { ok: true }, 'POST /api/promociones/1/restaurar': promo });
+    const f = mockApi({ ...csrf, 'GET /api/promociones': [promo], 'GET /api/admin/platos': platos,
+      'PUT /api/promociones/1': promo, 'DELETE /api/promociones/1': { ok: true } });
     renderWith(<Promociones />);
     await userEvent.click(await screen.findByRole('button', { name: 'Editar' }));
     const d = within(screen.getByRole('dialog'));
@@ -159,10 +141,8 @@ describe('Promociones', () => {
     await userEvent.click(d.getByRole('button', { name: 'Guardar' }));
     await vi.waitFor(() => expect(llamada(f, 'PUT', '/api/promociones/1')).toBeTruthy());
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('no se puede deshacer'));
     expect(llamada(f, 'DELETE', '/api/promociones/1')).toBeTruthy();
-    await userEvent.click(screen.getByLabelText('Ver eliminadas'));
-    await userEvent.click(await screen.findByRole('button', { name: 'Restaurar' }));
-    expect(llamada(f, 'POST', '/api/promociones/1/restaurar')).toBeTruthy();
   });
 });
 

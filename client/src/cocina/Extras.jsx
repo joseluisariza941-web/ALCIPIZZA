@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import SelectUnidad from './SelectUnidad.jsx';
-import FiltroEliminados, { textoOcultar } from './FiltroEliminados.jsx';
+import { textoEliminar } from './util.js';
 import { idsExtras, platoABody, validarExtra } from './platos.js';
 import { aviso, exito, toastError } from './toast.js';
 
@@ -23,7 +23,7 @@ function FilaExtra({ x, insumos, platos, onCambio, onPlato }) {
     onCambio();
   }
   async function borrar() {
-    if (!confirm(textoOcultar('este extra'))) return;
+    if (!confirm(textoEliminar('este extra'))) return;
     try { await api.del(`/api/admin/extras/${x.id}`); exito('Extra eliminado'); } catch (e) { toastError(e); }
     onCambio();
   }
@@ -108,7 +108,6 @@ export default function Extras({ extras, platos, insumos, recargar }) {
           </tbody>
         </table>
       </div>
-      <FiltroEliminados ruta="/api/admin/extras" nombre={x => x.nombre} version={extras} onRestaurado={recargar} />
       <div className="card" style={{ marginTop: '1rem' }}>
         <h3>Nuevo extra</h3>
         <label>¿En qué platos se ofrece?</label>

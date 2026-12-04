@@ -145,7 +145,7 @@ export default function Shell({ children, staff }) {
   const { user, logout } = useAuth() || {};
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const esStaff = staff ?? /^\/(cocina|mesera|dev)(\/|$)/.test(pathname);
+  const esStaff = staff ?? /^\/(cocina|mesera|ayudante|dev)(\/|$)/.test(pathname);
 
   useEffect(() => { if (pub.cargado) splashInicial(c.w1); }, [pub.cargado, c.w1]);
   useEffect(() => {

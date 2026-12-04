@@ -70,11 +70,9 @@ describe('Fase 2 · usuarios', () => {
     await send(dev, 'delete', `/api/usuarios/${devYo.id}`).expect(400);
     await send(admin, 'delete', `/api/usuarios/${lucia.id}`).expect(200, { ok: true });
     await send(dev, 'delete', `/api/usuarios/${jefe.id}`).expect(200, { ok: true });
-    const filas = await db('usuarios').whereIn('id', [lucia.id, jefe.id]).orderBy('id');
-    expect(filas).toHaveLength(2);
-    for (const fila of filas) expect(fila.eliminado_en).toBeTruthy();
+    expect(await db('usuarios').whereIn('id', [lucia.id, jefe.id])).toHaveLength(0);
     expect((await admin.get('/api/usuarios')).body.map(u => u.id)).not.toContain(lucia.id);
-    expect((await dev.get('/api/usuarios?eliminados=1')).body.map(u => u.id)).toEqual(expect.arrayContaining([lucia.id, jefe.id]));
+    expect((await dev.get('/api/usuarios')).body.map(u => u.id)).not.toEqual(expect.arrayContaining([jefe.id]));
   });
 });
 

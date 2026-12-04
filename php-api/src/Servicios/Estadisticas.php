@@ -25,11 +25,25 @@ final class Estadisticas
         return [$sql, $p];
     }
 
-    /** Promociones y combos vendidos, ingresos por cada uno y combo estrella (pedidos no cancelados ni archivados). */
+    /** Clave de config con el instante (hora de Bogotá) del último "Reiniciar promociones". */
+    public const CLAVE_REINICIO_PROMOS = 'promos_reinicio';
+
+    /** Instante del último reinicio de promociones y combos (texto para comparar con DATETIME), o null si nunca. */
+    public static function reinicioPromos(): ?string
+    {
+        $v = Db::valor('SELECT valor FROM config WHERE clave = ?', [self::CLAVE_REINICIO_PROMOS]);
+        $d = is_string($v) ? json_decode($v, true) : null;
+        return is_string($d) && $d !== '' ? $d : null;
+    }
+
+    /** Promociones y combos vendidos, ingresos por cada uno y combo estrella (pedidos no cancelados). */
     public static function promociones(array $query): array
     {
         [$r, $pr] = self::rango($query, 'p.creado_en');
-        $base = "p.estado <> 'cancelado' AND p.archivado_en IS NULL$r";
+        // "Reiniciar promociones" deja el panel en cero: solo cuentan los pedidos hechos después del reinicio.
+        $desde = self::reinicioPromos();
+        if ($desde !== null) { $r .= ' AND p.creado_en >= ?'; $pr[] = $desde; }
+        $base = "p.estado <> 'cancelado'$r";
 
         $tot = Db::uno("SELECT COUNT(*) AS pedidos, COALESCE(SUM(p.total),0) AS ventas,
             COALESCE(SUM(CASE WHEN p.promocion_id IS NOT NULL OR p.promocion_nombre IS NOT NULL THEN 1 ELSE 0 END),0) AS con_promo,
@@ -48,15 +62,16 @@ final class Estadisticas
         $porCombo = Db::todos("SELECT i.combo_id, MAX(i.nombre) AS nombre, SUM(i.cantidad) AS unidades, COUNT(DISTINCT p.id) AS pedidos,
             SUM(i.precio_unitario * i.cantidad) AS ingresos
             FROM pedido_items i JOIN pedidos p ON p.id = i.pedido_id
-            WHERE i.combo_id IS NOT NULL AND $base
-            GROUP BY i.combo_id ORDER BY unidades DESC, ingresos DESC, nombre ASC", $pr);
+            WHERE (i.combo_id IS NOT NULL OR EXISTS (SELECT 1 FROM pedido_item_combo c WHERE c.item_id = i.id)) AND $base
+            GROUP BY i.combo_id, CASE WHEN i.combo_id IS NULL THEN i.nombre END ORDER BY unidades DESC, ingresos DESC, nombre ASC", $pr);
 
         $combos = array_map(function ($f) {
-            $c = Combos::uno((int) $f['combo_id'], true);
+            // Un combo borrado deja sus ventas con el nombre copiado en el pedido; sin combo_id ya no hay ficha que consultar.
+            $c = $f['combo_id'] !== null ? Combos::uno((int) $f['combo_id']) : null;
             return [
-                'comboId' => (int) $f['combo_id'], 'nombre' => $c['nombre'] ?? $f['nombre'], 'unidades' => (int) $f['unidades'],
+                'comboId' => $f['combo_id'] !== null ? (int) $f['combo_id'] : null, 'nombre' => $c['nombre'] ?? $f['nombre'], 'unidades' => (int) $f['unidades'],
                 'pedidos' => (int) $f['pedidos'], 'ingresos' => self::n($f['ingresos']),
-                'mediaUrl' => $c['mediaUrl'] ?? null, 'mediaTipo' => $c['mediaTipo'] ?? null, 'eliminado' => !empty($c['eliminadoEn']) || $c === null,
+                'mediaUrl' => $c['mediaUrl'] ?? null, 'mediaTipo' => $c['mediaTipo'] ?? null, 'eliminado' => $c === null,
             ];
         }, $porCombo);
         $unidades = array_sum(array_column($combos, 'unidades'));

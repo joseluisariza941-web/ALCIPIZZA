@@ -28,7 +28,7 @@ describe('LoginPage', () => {
   it('muestra el formulario original del acceso del personal', () => {
     renderWith(rutas, { route: '/personal' });
     expect(screen.getByRole('heading', { name: 'Acceso del personal' })).toBeInTheDocument();
-    expect(screen.getByText('Meseras, cocina y desarrollador entran por aquí.')).toBeInTheDocument();
+    expect(screen.getByText('Meseras, ayudantes, cocina y desarrollador entran por aquí.')).toBeInTheDocument();
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password');
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument();
   });

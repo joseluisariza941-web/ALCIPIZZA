@@ -53,21 +53,22 @@ describe('superadmin · rutas', () => {
 describe('superadmin · Personal de cocina', () => {
   const montar = user => { const f = api({ 'POST /api/usuarios': b => ({ status: 201, body: { id: 9, ...b } }) }); renderWith(<Personal />, { user }); return f; };
 
-  it('solo un superadmin ve la opción de rol, con superadmin incluido', async () => {
+  it('el superadmin ve todos los roles, con ayudante y superadmin incluidos', async () => {
     montar(SA);
     const rol = await screen.findByRole('combobox', { name: 'Rol' });
-    expect([...rol.options].map(o => o.value)).toEqual(['mesera', 'cocina', 'dev', 'superadmin']);
+    expect([...rol.options].map(o => o.value)).toEqual(['mesera', 'ayudante', 'cocina', 'dev', 'superadmin']);
   });
 
-  it('cocina no ve la opción de rol', async () => {
+  it('cocina solo puede crear meseras y ayudantes', async () => {
     montar(COCINA);
-    await screen.findByRole('heading', { name: 'Meseras' });
-    expect(screen.queryByRole('combobox', { name: 'Rol' })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Meseras y ayudantes' });
+    const rol = screen.getByRole('combobox', { name: 'Rol' });
+    expect([...rol.options].map(o => o.value)).toEqual(['mesera', 'ayudante']);
   });
 
   it('crea con el rol elegido', async () => {
     const f = montar(SA);
-    const c = within((await screen.findByRole('heading', { name: 'Meseras' })).closest('.card'));
+    const c = within((await screen.findByRole('heading', { name: 'Meseras y ayudantes' })).closest('.card'));
     await userEvent.type(c.getByPlaceholderText('Nombre'), 'Jefe');
     await userEvent.type(c.getByPlaceholderText('Usuario'), 'jefe');
     await userEvent.type(c.getByPlaceholderText('Contraseña'), 'secreta123');

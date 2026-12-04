@@ -11,8 +11,8 @@ use Alci\Core\V;
 final class TiposBebida
 {
     private const SELECT = 'SELECT t.id, t.nombre, t.media_tipo, t.media_version, t.orden, t.activo, (t.media_url IS NOT NULL) AS tiene_media,
-        (SELECT COUNT(*) FROM insumos i WHERE i.tipo_bebida_id = t.id AND i.eliminado_en IS NULL) AS productos,
-        (SELECT COUNT(*) FROM platos p WHERE p.tipo_bebida_id = t.id AND p.eliminado_en IS NULL) AS platos
+        (SELECT COUNT(*) FROM insumos i WHERE i.tipo_bebida_id = t.id) AS productos,
+        (SELECT COUNT(*) FROM platos p WHERE p.tipo_bebida_id = t.id) AS platos
         FROM tipos_bebida t';
 
     private static function aDto(array $f): array
@@ -71,7 +71,7 @@ final class TiposBebida
     /** Tipos con al menos una bebida activa a la venta (para agrupar la portada). */
     public static function publicos(): array
     {
-        $f = Db::todos(self::SELECT . ' WHERE t.activo = 1 AND EXISTS (SELECT 1 FROM platos p WHERE p.tipo_bebida_id = t.id AND p.activo = 1 AND p.eliminado_en IS NULL)
+        $f = Db::todos(self::SELECT . ' WHERE t.activo = 1 AND EXISTS (SELECT 1 FROM platos p WHERE p.tipo_bebida_id = t.id AND p.activo = 1)
             ORDER BY t.orden, t.id');
         return array_map(fn($x) => array_diff_key(self::aDto($x), ['productos' => 0, 'platos' => 0, 'activo' => 0]), $f);
     }

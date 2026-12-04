@@ -84,9 +84,6 @@ final class Bebidas
                     'EN_USO', ['productos' => $t['productos'], 'platos' => $t['platos']]);
             }
             Db::tx(function () use ($id) {
-                // lo que ya está oculto (eliminado) deja de apuntar al tipo para no impedir el borrado
-                Db::ejecutar('UPDATE insumos SET tipo_bebida_id = NULL WHERE tipo_bebida_id = ? AND eliminado_en IS NOT NULL', [$id]);
-                Db::ejecutar('UPDATE platos SET tipo_bebida_id = NULL WHERE tipo_bebida_id = ? AND eliminado_en IS NOT NULL', [$id]);
                 Db::ejecutar('DELETE FROM tipos_bebida WHERE id = ?', [$id]);
             });
             Bitacora::registrar($req, "Eliminó el tipo de bebida {$t['nombre']}");
@@ -99,12 +96,12 @@ final class Bebidas
             $id = P::id($params);
             Tb::existente($id);
             $insumos = Db::todos("SELECT id, nombre, tamano, unidad, stock, costo FROM insumos
-                WHERE tipo = 'bebida' AND tipo_bebida_id = ? AND eliminado_en IS NULL ORDER BY id", [$id]);
+                WHERE tipo = 'bebida' AND tipo_bebida_id = ? ORDER BY id", [$id]);
             $ligadas = [];
             if ($insumos) {
                 $ids = array_map(fn($i) => (int) $i['id'], $insumos);
                 foreach (Db::todos('SELECT v.insumo_id, v.id AS variante_id, v.precio, p.id AS plato_id FROM plato_variantes v
-                    JOIN platos p ON p.id = v.plato_id WHERE p.eliminado_en IS NULL AND v.insumo_id IN (' . Db::marcas($ids) . ')', $ids) as $v) {
+                    JOIN platos p ON p.id = v.plato_id WHERE v.insumo_id IN (' . Db::marcas($ids) . ')', $ids) as $v) {
                     $ligadas[(int) $v['insumo_id']] ??= ['platoId' => (int) $v['plato_id'], 'varianteId' => (int) $v['variante_id'], 'precio' => Fmt::num($v['precio'])];
                 }
             }

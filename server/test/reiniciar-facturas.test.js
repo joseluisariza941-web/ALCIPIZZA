@@ -17,7 +17,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await restaurar(); await db.destroy(); });
 
-describe('Reiniciar reportes: todo en cero y el histórico sigue en la base', () => {
+describe('Reiniciar reportes: borra de verdad y todo queda en cero', () => {
   it('exige cocina; después todos los indicadores quedan en cero', async () => {
     const c = await agente(app);
     const web = (await send(c, 'post', '/api/pedidos', { destino: 'Recoger en local', cliente: 'Luz', telefono: '3001234567', metodoPago: 'nq', items: [item()] }).expect(201)).body.pedido;
@@ -45,12 +45,10 @@ describe('Reiniciar reportes: todo en cero y el histórico sigue en la base', ()
     expect((await admin.get(`/api/pedidos?desde=${d}&hasta=${d}`).expect(200)).body.map(p => p.id)).not.toContain(pagado.id);
     expect((await admin.get('/api/compras').expect(200)).body).toEqual([]);
 
-    expect((await db('pedidos').where({ id: pagado.id }).first()).archivado_en).toBeTruthy();
-    expect((await db('pedido_items').where({ pedido_id: pagado.id }).count({ n: '*' }).first()).n).toBeGreaterThan(0);
-    const viejo = (await admin.get('/api/reportes/ventas?archivados=solo').expect(200)).body;
-    expect(viejo.total).toBe(antes.total);
-    expect(Number(viejo.compras)).toBeGreaterThan(0);
-    expect((await admin.get(`/api/pedidos?desde=${d}&hasta=${d}&archivados=solo`).expect(200)).body.map(p => p.id)).toContain(pagado.id);
+    // Borrado real: ni el pedido, ni sus ítems, ni las compras siguen en la base.
+    expect(await db('pedidos').where({ id: pagado.id }).first()).toBeUndefined();
+    expect((await db('pedido_items').where({ pedido_id: pagado.id }).count({ n: '*' }).first()).n).toBe(0);
+    expect((await db('compras').count({ n: '*' }).first()).n).toBe(0);
   });
 });
 
@@ -63,7 +61,7 @@ describe('Facturas: archivar todo', () => {
     expect((await db('pedidos').whereNotNull('facturas_archivado_en').count({ n: '*' }).first()).n).toBe(0);
   });
 
-  it('deja la lista vacía sin borrar nada y el filtro las vuelve a mostrar', async () => {
+  it('deja la lista vacía sin borrar ningún pedido ni tocar los reportes', async () => {
     const nuevo = (await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 4', items: [item()] }).expect(201)).body.pedido;
     const total = (await db('pedidos').count({ n: '*' }).first()).n;
     const reportesAntes = (await admin.get('/api/reportes/ventas').expect(200)).body;
@@ -73,11 +71,7 @@ describe('Facturas: archivar todo', () => {
 
     expect((await admin.get('/api/facturas').expect(200)).body).toMatchObject({ total: 0, facturas: [] });
     expect((await db('pedidos').count({ n: '*' }).first()).n).toBe(total);
-    const solo = (await admin.get('/api/facturas?archivados=solo&porPagina=100').expect(200)).body;
-    expect(solo.total).toBe(total);
-    expect(solo.facturas.map(f => f.id)).toEqual(expect.arrayContaining([nuevo.id, pagado.id]));
-    expect((await admin.get('/api/facturas?archivados=incluir').expect(200)).body.total).toBe(total);
-    await admin.get('/api/facturas?archivados=x').expect(400);
+    expect(await db('pedidos').where({ id: nuevo.id }).first()).toBeTruthy();
     // Archivar facturas no toca los reportes
     expect((await admin.get('/api/reportes/ventas').expect(200)).body).toEqual(reportesAntes);
     // Un pedido nuevo vuelve a aparecer en la lista

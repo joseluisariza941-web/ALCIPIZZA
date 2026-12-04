@@ -7,7 +7,7 @@ const REPETIDO = 'Datos incompletos o usuario repetido';
  * Valida una mesera nueva (addMes original). La API exige clave ≥ 8.
  * @param {{nombre?:string, usuario?:string, clave?:string}} f
  * @param {{usuario:string}[]} existentes
- * @param {'mesera'|'cocina'|'dev'|'superadmin'} [rol] solo lo elige un superadmin
+ * @param {'mesera'|'ayudante'|'cocina'|'dev'|'superadmin'} [rol]
  */
 export function validarMesera(f, existentes, rol = 'mesera') {
   const nombre = (f.nombre || '').trim(), usuario = (f.usuario || '').trim().toLowerCase(), clave = f.clave || '';

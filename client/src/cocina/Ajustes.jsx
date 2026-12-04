@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { logoDe, usePublicConfig } from '../components/ConfigContext.jsx';
 import Modal from '../components/Modal.jsx';
 import { useCarga } from './hooks.js';
-import { diaApi } from './util.js';
+import { diaApi, textoEliminar } from './util.js';
 import { configBody, errorAudio, fijarHora, leerAudio, metodoBody, nombreSonido, qrCabe } from './ajustes.js';
 import { colorMesa } from '../cliente/mesas.js';
 import { redesDe } from '../cliente/redes.js';
@@ -38,10 +38,9 @@ function Metodo({ m, onCambio, onQr, onEliminar }) {
   );
 }
 
-/** Sonidos de aviso: integrados y propios (se guardan en la base). Elegir, probar, agregar, renombrar y archivar. */
+/** Sonidos de aviso: integrados y propios (se guardan en la base). Elegir, probar, agregar, renombrar y eliminar. */
 function Sonidos({ valor, onElegir }) {
-  const [verArchivados, setVerArchivados] = useState(false);
-  const lista = useCarga(verArchivados ? '/api/sonidos?eliminados=1' : '/api/sonidos', /** @type {any[]} */ ([]));
+  const lista = useCarga('/api/sonidos', /** @type {any[]} */ ([]));
   const [nombre, setNombre] = useState('');
   const [archivo, setArchivo] = useState(/** @type {File|null} */ (null));
   const [error, setError] = useState('');
@@ -74,20 +73,16 @@ function Sonidos({ valor, onElegir }) {
     try { await api.put(`/api/sonidos/${s.id}`, { nombre: n }); exito('Sonido renombrado'); } catch (e) { toastError(e); }
     lista.recargar();
   }
-  async function archivar(s) {
-    if (!confirm(`¿Archivar el sonido ${s.nombre}?`)) return;
+  async function eliminar(s) {
+    if (!confirm(textoEliminar(`el sonido ${s.nombre}`))) return;
     try {
       await api.del(`/api/sonidos/${s.id}`);
-      exito('Sonido archivado');
+      exito('Sonido eliminado');
       if (valor === `u${s.id}`) onElegir('campana');
     } catch (e) { toastError(e); }
     lista.recargar();
   }
-  async function restaurar(s) {
-    try { await api.post(`/api/sonidos/${s.id}/restaurar`, {}); exito('Sonido restaurado'); } catch (e) { toastError(e); }
-    lista.recargar();
-  }
-  const propios = verArchivados ? [] : lista.data;
+  const propios = lista.data;
   return (
     <div className="card" style={{ marginBottom: '1rem' }}>
       <h3>Sonido de pedidos nuevos</h3>
@@ -106,32 +101,23 @@ function Sonidos({ valor, onElegir }) {
       <input type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" aria-label="Archivo de audio" style={{ margin: '.5rem 0' }} onChange={elegirArchivo} />
       {error && <p role="alert" className="sm" style={{ color: '#c4161c' }}>{error}</p>}
       <button className="btn s" disabled={subiendo} onClick={agregar}>{subiendo ? 'Subiendo…' : 'Agregar sonido'}</button>
-      <label style={{ margin: '.8rem 0 .4rem' }}>
-        <input type="checkbox" style={{ width: 'auto' }} checked={verArchivados} onChange={e => { lista.setData([]); setVerArchivados(e.target.checked); }} /> Ver archivados
-      </label>
-      {lista.data.length === 0 && <p className="sm">{verArchivados ? 'No hay sonidos archivados' : 'Aún no has agregado sonidos propios'}</p>}
+      {lista.data.length === 0 && <p className="sm">Aún no has agregado sonidos propios</p>}
       {lista.data.map(s => (
         <div className="fg" key={s.id} style={{ flexWrap: 'wrap' }}>
           <b style={{ minWidth: 140 }}>{s.nombre}</b>
-          {verArchivados
-            ? <button className="btn s y" onClick={() => restaurar(s)}>Restaurar</button>
-            : (
-              <>
-                <button className="btn s y" aria-label={`Probar ${s.nombre}`} onClick={() => beep(`u${s.id}`)}>🔊 Probar</button>
-                <button className="btn s y" aria-label={`Usar ${s.nombre}`} disabled={valor === `u${s.id}`} onClick={() => onElegir(`u${s.id}`)}>
-                  {valor === `u${s.id}` ? 'En uso' : 'Usar'}
-                </button>
-                <button className="btn s y" aria-label={`Renombrar ${s.nombre}`} onClick={() => renombrar(s)}>Renombrar</button>
-                <button className="btn s" aria-label={`Archivar ${s.nombre}`} onClick={() => archivar(s)}>Archivar</button>
-              </>
-            )}
+          <button className="btn s y" aria-label={`Probar ${s.nombre}`} onClick={() => beep(`u${s.id}`)}>🔊 Probar</button>
+          <button className="btn s y" aria-label={`Usar ${s.nombre}`} disabled={valor === `u${s.id}`} onClick={() => onElegir(`u${s.id}`)}>
+            {valor === `u${s.id}` ? 'En uso' : 'Usar'}
+          </button>
+          <button className="btn s y" aria-label={`Renombrar ${s.nombre}`} onClick={() => renombrar(s)}>Renombrar</button>
+          <button className="btn s" aria-label={`Eliminar ${s.nombre}`} onClick={() => eliminar(s)}>Eliminar</button>
         </div>
       ))}
     </div>
   );
 }
 
-/** Aviso para reiniciar reportes: archiva el periodo actual sin borrar nada. */
+/** Aviso para reiniciar reportes: borra de verdad los pedidos cobrados y cancelados y las compras. */
 export function ReiniciarReportes({ onCerrar, onListo }) {
   const [txt, setTxt] = useState('');
   const [res, setRes] = useState(/** @type {any} */ (null));
@@ -144,15 +130,14 @@ export function ReiniciarReportes({ onCerrar, onListo }) {
         <h3>Reiniciar reportes</h3>
         {res ? (
           <>
-            <p>✅ Reportes reiniciados. Se archivaron {res.pedidos} pedido(s), {res.compras} compra(s) y {res.bitacora} registro(s) de la bitácora.</p>
+            <p>✅ Reportes reiniciados. Se borraron {res.pedidos} pedido(s) y {res.compras} compra(s).</p>
             <button className="btn s y" onClick={onCerrar}>Cerrar</button>
           </>
         ) : (
           <>
-            <p className="sm">Se archivan y vuelven a empezar en cero: ventas por método de pago, historial de ventas, compras de insumos,
-              ventas por plato, por día, facturas, inversión vs. ganancia, y los ingresos y acciones del personal.</p>
-            <p><b>No se pierde nada:</b> todo queda en el histórico y lo ves con el filtro "Todo el histórico" o "Solo archivado" en Reporte.
-              Los pedidos en curso no se tocan.</p>
+            <p className="sm">Se borran de verdad los pedidos cobrados y cancelados (con sus facturas) y todas las compras de inventario. Vuelven a
+              empezar en cero: ventas por método de pago, historial de ventas, compras de insumos, ventas por plato, por día, facturas e inversión vs. ganancia.</p>
+            <p><b>No se puede deshacer.</b> Los pedidos en curso y los que están por cobrar se quedan. El inventario, el menú y los puntos no se tocan.</p>
             <label>Escribe BORRAR para confirmar<input value={txt} onChange={e => setTxt(e.target.value)} /></label>
             <div className="row" style={{ marginTop: '.8rem' }}>
               <button className="btn s y" onClick={onCerrar}>Cancelar</button>
@@ -169,9 +154,8 @@ export function ReiniciarReportes({ onCerrar, onListo }) {
 export default function Ajustes() {
   const pub = usePublicConfig();
   const cfg = useCarga('/api/config', /** @type {any} */ (null));
-  const [verEliminados, setVerEliminados] = useState(false);
   const [reiniciando, setReiniciando] = useState(false);
-  const mp = useCarga(verEliminados ? '/api/metodos-pago?eliminados=1' : '/api/metodos-pago', /** @type {any[]} */ ([]));
+  const mp = useCarga('/api/metodos-pago', /** @type {any[]} */ ([]));
   const [f, setF] = useState(/** @type {any} */ (null));
   useEffect(() => { if (cfg.data) setF(cfg.data); }, [cfg.data]);
   if (!f) return <h2>Ajustes</h2>;
@@ -211,12 +195,8 @@ export default function Ajustes() {
     } catch (err) { toastError(err); }
   }
   async function eliminarMetodo(m) {
-    if (!confirm(`¿Eliminar el método de pago ${m.nombre}?`)) return;
+    if (!confirm(textoEliminar(`el método de pago ${m.nombre}`))) return;
     try { await api.del(`/api/metodos-pago/${m.codigo}`); exito('Método de pago eliminado'); } catch (e) { toastError(e); }
-    mp.recargar(); pub.recargar?.();
-  }
-  async function restaurarMetodo(m) {
-    try { await api.post(`/api/metodos-pago/${m.codigo}/restaurar`, {}); exito('Método restaurado'); } catch (e) { toastError(e); }
     mp.recargar(); pub.recargar?.();
   }
   const puntos = !!f.puntosActivos;
@@ -263,17 +243,7 @@ export default function Ajustes() {
       </div>
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h3>Métodos de pago</h3>
-        <label style={{ margin: '.4rem 0' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={verEliminados} onChange={e => setVerEliminados(e.target.checked)} /> Ver eliminados
-        </label>
-        {verEliminados
-          ? (mp.data.length ? mp.data.map(m => (
-            <div className="fg" key={m.codigo}>
-              <b style={{ minWidth: 140 }}>{m.nombre}</b>
-              <button className="btn s y" onClick={() => restaurarMetodo(m)}>Restaurar</button>
-            </div>
-          )) : <p className="sm">No hay métodos eliminados</p>)
-          : mp.data.map(m => <Metodo key={m.codigo} m={m} onCambio={cambiarMetodo} onQr={subirQr} onEliminar={eliminarMetodo} />)}
+        {mp.data.map(m => <Metodo key={m.codigo} m={m} onCambio={cambiarMetodo} onQr={subirQr} onEliminar={eliminarMetodo} />)}
       </div>
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h3>Pedidos por la web</h3>

@@ -234,17 +234,12 @@ describe('Ola 4 · sonidos propios', () => {
     await send(admin, 'put', '/api/sonidos/999999', { nombre: 'X' }).expect(404);
   });
 
-  it('archivar no borra: sale de la lista, aparece en archivados y se puede restaurar', async () => {
+  it('eliminar borra de verdad el sonido', async () => {
     await send(admin, 'delete', `/api/sonidos/${wav.id}`).expect(200);
     expect((await admin.get('/api/sonidos')).body.map(s => s.id)).not.toContain(wav.id);
-    const arch = (await admin.get('/api/sonidos?eliminados=1')).body;
-    expect(arch.find(s => s.id === wav.id).eliminadoEn).toEqual(expect.any(String));
-    expect(await db('sonidos').where({ id: wav.id }).first()).toBeTruthy();
+    expect(await db('sonidos').where({ id: wav.id }).first()).toBeUndefined();
     await send(admin, 'delete', `/api/sonidos/${wav.id}`).expect(404);
     await send(admin, 'put', '/api/config', { sonido: `u${wav.id}` }).expect(400);
-    await send(admin, 'post', `/api/sonidos/${wav.id}/restaurar`, {}).expect(200);
-    expect((await admin.get('/api/sonidos')).body.map(s => s.id)).toContain(wav.id);
-    await send(admin, 'post', `/api/sonidos/${wav.id}/restaurar`, {}).expect(404);
   });
 
   it('archivar el sonido en uso devuelve el aviso a "campana"', async () => {

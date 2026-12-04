@@ -8,7 +8,7 @@ use Alci\Core\Db;
 use Alci\Core\Fmt;
 use Alci\Core\Request;
 use Alci\Core\Router;
-use Alci\Servicios\{Archivo, Zod};
+use Alci\Servicios\Zod;
 
 /** Igual que server/src/routes/bitacora.js (montado en /api/bitacora). */
 final class Bitacora
@@ -20,13 +20,12 @@ final class Bitacora
             $z = new Zod($req->query);
             $limit = $z->enteroCoaccion('limit', ['min' => 1, 'max' => 1000, 'defecto' => 200]);
             $z->fin();
-            $where = Archivo::condicion($req, false, true, 'b.');
-            $filas = Db::todos('SELECT b.id, b.fecha, b.usuario, b.nombre, b.accion, b.ip, b.archivado_en
-                FROM bitacora b WHERE 1=1' . $where . ' ORDER BY b.id DESC LIMIT ' . (int) $limit);
-            return array_map(fn($f) => Archivo::marcar([
+            $filas = Db::todos('SELECT b.id, b.fecha, b.usuario, b.nombre, b.accion, b.ip
+                FROM bitacora b ORDER BY b.id DESC LIMIT ' . (int) $limit);
+            return array_map(fn($f) => [
                 'id' => (int) $f['id'], 'fecha' => Fmt::iso($f['fecha']), 'usuario' => $f['usuario'],
                 'nombre' => $f['nombre'], 'accion' => $f['accion'], 'ip' => $f['ip'],
-            ], $f, true), $filas);
+            ], $filas);
         });
     }
 }

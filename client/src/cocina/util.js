@@ -30,6 +30,9 @@ export const botonEstado = e => BOT[e] || '';
 /** Pedidos en estado `nuevo` que no estaban en `conocidos`. */
 export const pedidosNuevos = (conocidos, lista) => lista.filter(p => p.estado === 'nuevo' && !conocidos.has(p.id));
 
+/** Texto de confirmación al eliminar: el borrado es real y no se puede deshacer. */
+export const textoEliminar = que => `¿Eliminar ${que}?\n\nSe borra definitivamente y no se puede deshacer.`;
+
 export const fd = t => new Date(t).toLocaleString('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 export const hora = t => new Date(t).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
 

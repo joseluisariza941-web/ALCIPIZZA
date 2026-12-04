@@ -13,7 +13,7 @@ use Alci\Core\V;
  */
 final class Combos
 {
-    private const SELECT = 'SELECT id, nombre, descripcion, precio, media_tipo, media_version, fecha_limite, activo, orden, creado_en, eliminado_en,
+    private const SELECT = 'SELECT id, nombre, descripcion, precio, media_tipo, media_version, fecha_limite, activo, orden, creado_en,
         (media_url IS NOT NULL) AS tiene_media FROM combos';
 
     /** Interruptores globales de Promociones: los combos dependen de ambos (por defecto, encendidos). */
@@ -72,15 +72,14 @@ final class Combos
                 'disponible' => $disponible && $componentes !== [], 'componentes' => $componentes,
             ];
             $dto['vigente'] = $habilitado && $dto['disponible'] && self::vigente($dto);
-            return Archivo::marcar($dto, $f);
+            return $dto;
         }, $filas);
     }
 
     /** @return list<array> */
-    public static function todos(bool $soloEliminados = false): array
+    public static function todos(): array
     {
-        $where = $soloEliminados ? 'eliminado_en IS NOT NULL' : 'eliminado_en IS NULL';
-        return self::armar(Db::todos(self::SELECT . " WHERE $where ORDER BY orden, id DESC"));
+        return self::armar(Db::todos(self::SELECT . ' ORDER BY orden, id DESC'));
     }
 
     /** @return list<array> los que se pueden pedir ahora. */
@@ -90,9 +89,9 @@ final class Combos
         return array_values(array_filter(self::todos(), fn($c) => $c['vigente']));
     }
 
-    public static function uno(int $id, bool $incluirEliminados = false): ?array
+    public static function uno(int $id): ?array
     {
-        $f = Db::uno(self::SELECT . ' WHERE id = ?' . ($incluirEliminados ? '' : ' AND eliminado_en IS NULL'), [$id]);
+        $f = Db::uno(self::SELECT . ' WHERE id = ?', [$id]);
         return $f ? self::armar([$f])[0] : null;
     }
 
@@ -133,7 +132,7 @@ final class Combos
             if (!is_int($vid) || $vid < 1) V::fallo('Elige el tamaño', ['platos', $i, 'varianteId']);
             if (!is_int($cant) || $cant < 1 || $cant > 20) V::fallo('La cantidad debe estar entre 1 y 20', ['platos', $i, 'cantidad']);
             $ok = Db::valor('SELECT v.id FROM plato_variantes v JOIN platos p ON p.id = v.plato_id
-                WHERE v.id = ? AND p.id = ? AND p.eliminado_en IS NULL', [$vid, $pid]);
+                WHERE v.id = ? AND p.id = ?', [$vid, $pid]);
             if ($ok === null) V::fallo('Ese plato o tamaño ya no existe', ['platos', $i]);
             $k = "$pid:$vid";
             $unidos[$k] = [$pid, $vid, ($unidos[$k][2] ?? 0) + $cant];

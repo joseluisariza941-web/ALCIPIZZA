@@ -65,7 +65,7 @@ function Acceso({ onEntrar }) {
   return (
     <div className="card" style={{ maxWidth: 380, margin: '3rem auto' }}>
       <h2>Acceso del personal</h2>
-      <p className="sm" style={{ margin: '.5rem 0 1rem' }}>Meseras, cocina y desarrollador entran por aquí.</p>
+      <p className="sm" style={{ margin: '.5rem 0 1rem' }}>Meseras, ayudantes, cocina y desarrollador entran por aquí.</p>
       <label>Usuario<input autoComplete="username" value={usuario} onChange={e => setUsuario(e.target.value)} /></label>
       <label>Contraseña<input type="password" autoComplete="current-password" value={clave}
         onChange={e => setClave(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') entrar(); }} /></label>

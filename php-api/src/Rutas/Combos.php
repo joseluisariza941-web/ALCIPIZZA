@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Alci\Rutas;
 
 use Alci\Core\{Auth, Db, HttpError, Request, Respuesta, Router};
-use Alci\Servicios\{Archivo, Bitacora, Combos as Cb, Config, Medios, Promociones as Pr};
+use Alci\Servicios\{Bitacora, Combos as Cb, Config, Medios, Promociones as Pr};
 use Alci\Servicios\Pedidos as P;
 
 /** Combos (rol cocina), su multimedia y el carrusel público de promociones. */
@@ -28,7 +28,7 @@ final class Combos
     {
         $r->get('/api/combos', function (Request $req) {
             Auth::rol($req, 'cocina');
-            return Cb::todos(Archivo::eliminados($req) === 'eliminados');
+            return Cb::todos();
         });
 
         $r->post('/api/combos', function (Request $req) {
@@ -75,19 +75,10 @@ final class Combos
             Auth::rol($req, 'cocina');
             $id = P::id($params);
             $c = self::existente($id);
-            Db::ejecutar('UPDATE combos SET eliminado_en = NOW() WHERE id = ?', [$id]);
+            // Borrado real: sus platos se van con él (CASCADE); los pedidos ya hechos conservan su copia (combo_id en NULL).
+            Db::ejecutar('DELETE FROM combos WHERE id = ?', [$id]);
             Bitacora::registrar($req, "Eliminó el combo {$c['nombre']}");
             return ['ok' => true];
-        });
-
-        $r->post('/api/combos/:id/restaurar', function (Request $req, array $params) {
-            Auth::rol($req, 'cocina');
-            $id = P::id($params);
-            $c = Cb::uno($id, true);
-            if (!$c || empty($c['eliminadoEn'])) throw new HttpError(404, 'Combo no encontrado');
-            Db::ejecutar('UPDATE combos SET eliminado_en = NULL WHERE id = ?', [$id]);
-            Bitacora::registrar($req, "Restauró el combo {$c['nombre']}");
-            return Cb::uno($id);
         });
 
         // Público: combos que se pueden pedir ahora (activos, dentro de su fecha límite y con todos sus platos).
@@ -102,9 +93,9 @@ final class Combos
             };
             $id = P::id($params);
             $f = match ($cols) {
-                'platos' => Db::uno("SELECT imagen_url AS media_url, imagen_version AS media_version FROM platos WHERE id = ? AND eliminado_en IS NULL AND LEFT(imagen_url, 5) = 'data:'", [$id]),
+                'platos' => Db::uno("SELECT imagen_url AS media_url, imagen_version AS media_version FROM platos WHERE id = ? AND LEFT(imagen_url, 5) = 'data:'", [$id]),
                 'tipos_bebida' => Db::uno('SELECT media_url, media_version FROM tipos_bebida WHERE id = ? AND media_url IS NOT NULL', [$id]),
-                default => Db::uno("SELECT media_url, media_version FROM $cols WHERE id = ? AND eliminado_en IS NULL AND media_url IS NOT NULL", [$id]),
+                default => Db::uno("SELECT media_url, media_version FROM $cols WHERE id = ? AND media_url IS NOT NULL", [$id]),
             };
             if (!$f) throw new HttpError(404, 'Archivo no encontrado');
             return Medios::servir($req, $f['media_url'], (int) $f['media_version']);

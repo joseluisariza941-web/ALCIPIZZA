@@ -4,6 +4,7 @@ import Modal from '../components/Modal.jsx';
 import { useCarga } from './hooks.js';
 import { DIAS, aForm, errorPromo, promoBody, promoVacia, resumenPromo } from './promociones.js';
 import { aviso, exito, toastError } from './toast.js';
+import { textoEliminar } from './util.js';
 import CampoMedia from './CampoMedia.jsx';
 import Combos from './Combos.jsx';
 import EstadisticasPromos from './EstadisticasPromos.jsx';
@@ -97,51 +98,41 @@ function Formulario({ promo, platos, categorias, onCerrar, onGuardado }) {
 const fechas = p => `${p.inicio} al ${p.fin}`;
 const cuando = p => [p.dias ? p.dias.map(i => DIAS[i].slice(0, 3)).join(', ') : 'Todos los días', p.horaDesde ? `${p.horaDesde} a ${p.horaHasta}` : ''].filter(Boolean).join(' · ');
 
-/** Lista de promociones: formulario, eliminar y restaurar. */
+/** Lista de promociones: formulario y eliminar. */
 function ListaPromociones() {
-  const [elim, setElim] = useState(false);
   const [editando, setEditando] = useState(/** @type {undefined|null|any} */ (undefined));
-  const r = useCarga(elim ? '/api/promociones?eliminados=1' : '/api/promociones', /** @type {any[]} */ ([]));
+  const r = useCarga('/api/promociones', /** @type {any[]} */ ([]));
   const pl = useCarga('/api/admin/platos', /** @type {any[]} */ ([]));
   const categorias = [...new Set(pl.data.map(p => p.categoria).filter(Boolean))];
 
   async function eliminar(p) {
-    if (!confirm(`¿Eliminar la promoción ${p.nombre}?`)) return;
+    if (!confirm(textoEliminar(`la promoción ${p.nombre}`))) return;
     try { await api.del(`/api/promociones/${p.id}`); exito('Promoción eliminada'); } catch (e) { toastError(e); }
-    r.recargar();
-  }
-  async function restaurar(p) {
-    try { await api.post(`/api/promociones/${p.id}/restaurar`, {}); exito('Promoción restaurada'); } catch (e) { toastError(e); }
     r.recargar();
   }
 
   return (
     <>
-      <label style={{ margin: '.6rem 0' }}>
-        <input type="checkbox" style={{ width: 'auto' }} checked={elim} onChange={e => setElim(e.target.checked)} /> Ver eliminadas
-      </label>
       <div className="card scr" style={{ margin: '1rem 0' }}>
         <table>
           <tbody>
             {r.data.length ? r.data.map(p => (
               <tr key={p.id}>
                 <td>
-                  <b>{p.nombre}</b> {!elim && <span className="bd">{p.activa ? 'Activa' : 'Inactiva'}</span>}
+                  <b>{p.nombre}</b> <span className="bd">{p.activa ? 'Activa' : 'Inactiva'}</span>
                   <div className="sm">{resumenPromo(p)}</div>
                   <div className="sm">{fechas(p)} · {cuando(p)}</div>
                 </td>
                 <td>
-                  {elim
-                    ? <button className="btn s y" onClick={() => restaurar(p)}>Restaurar</button>
-                    : <><button className="btn s y" onClick={() => setEditando(p)}>Editar</button>{' '}
-                      <button className="btn s" onClick={() => eliminar(p)}>Eliminar</button></>}
+                  <button className="btn s y" onClick={() => setEditando(p)}>Editar</button>{' '}
+                  <button className="btn s" onClick={() => eliminar(p)}>Eliminar</button>
                 </td>
               </tr>
-            )) : <tr><td>{elim ? 'No hay promociones eliminadas' : 'Aún no hay promociones'}</td></tr>}
+            )) : <tr><td>Aún no hay promociones</td></tr>}
           </tbody>
         </table>
       </div>
-      {!elim && <button className="btn" onClick={() => setEditando(null)}>+ Nueva promoción</button>}
+      <button className="btn" onClick={() => setEditando(null)}>+ Nueva promoción</button>
       {editando !== undefined && (
         <Formulario promo={editando} platos={pl.data} categorias={categorias}
           onCerrar={() => setEditando(undefined)} onGuardado={() => { setEditando(undefined); r.recargar(); }} />
