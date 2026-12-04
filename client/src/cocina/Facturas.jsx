@@ -5,6 +5,8 @@ import Recibo from '../components/Recibo.jsx';
 import { useCarga } from './hooks.js';
 import { fd, money } from './util.js';
 import { qsFacturas } from './reporte.js';
+import { porCobrar } from './cobro.js';
+import CobroFactura from './CobroFactura.jsx';
 import { exito, toastError } from './toast.js';
 
 const VACIO = { total: 0, pagina: 1, porPagina: 20, paginas: 1, facturas: [] };
@@ -17,6 +19,7 @@ export default function Facturas() {
   const [pagina, setPagina] = useState(1);
   const [abierta, setAbierta] = useState(/** @type {any} */ (null));
   const [archivando, setArchivando] = useState(false);
+  const [cobrando, setCobrando] = useState(/** @type {any} */ (null));
   const r = useCarga(`/api/facturas?${qsFacturas({ q, desde, hasta, pagina })}`, /** @type {any} */ (VACIO));
   const d = { ...VACIO, ...r.data };
   async function archivarTodo() {
@@ -49,7 +52,10 @@ export default function Facturas() {
               <td>#{o.id}</td><td>{fd(o.creadoEn)}</td><td>{o.cliente || o.destino}</td><td>{o.telefono || '—'}</td>
               <td>{o.estado === 'cancelado' ? 'Cancelado' : o.pagoEstado === 'pagado' ? '✅ ' + (o.metodoPago?.nombre || 'Pagado') : '⏳ Pendiente'}</td>
               <td>{money(o.total)}</td>
-              <td><button className="btn s y" onClick={() => setAbierta(o)}>Ver factura</button></td>
+              <td>
+                <button className="btn s y" onClick={() => setAbierta(o)}>Ver factura</button>
+                {porCobrar(o) && <> <button className="btn s" aria-label={`Confirmar pago del pedido ${o.id}`} onClick={() => setCobrando(o)}>Confirmar pago</button></>}
+              </td>
             </tr>
           )) : <tr><td colSpan={7}>Sin facturas</td></tr>}
         </tbody>
@@ -71,6 +77,7 @@ export default function Facturas() {
           </div>
         </Modal>
       )}
+      {cobrando && <CobroFactura pedido={cobrando} onCerrar={() => setCobrando(null)} onCobrado={() => { setCobrando(null); r.recargar(); }} />}
       {abierta && <Recibo pedido={abierta} onCerrar={() => setAbierta(null)} conWhatsApp />}
     </div>
   );

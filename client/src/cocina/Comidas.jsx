@@ -2,14 +2,16 @@ import { useState } from 'react';
 import Medio from '../components/Medio.jsx';
 import { api } from '../api.js';
 import { useCarga } from './hooks.js';
-import { isBebida, money } from './util.js';
+import { money } from './util.js';
+import { soloBebidas, soloPlatos } from './bebidas.js';
+import FichasBebida from './FichasBebida.jsx';
 import { pillIngrediente } from './platos.js';
 import { exito, toastError } from './toast.js';
 import PlatoModal from './PlatoModal.jsx';
 import Extras from './Extras.jsx';
 import { textoEliminar } from './util.js';
 
-/** Lista de platos y bebidas (kc0 original). */
+/** Lista de platos (las bebidas van en su pestaña). */
 function Platos({ platos, onEditar, onBorrar }) {
   return (
     <>
@@ -24,12 +26,8 @@ function Platos({ platos, onEditar, onBorrar }) {
                   <b>{p.nombre}</b> <span className="bd">{p.categoria}</span>
                   {p.activo === false && <> <span className="bd">Inactivo</span></>}
                   <div className="pills">{(p.variantes ?? []).map(v => <span key={v.id ?? v.nombre} className="pl">{v.nombre} {money(v.precio)}</span>)}</div>
-                  {isBebida(p.categoria)
-                    ? (p.ingredientes?.[0] && <div className="pills"><span className="pl ig2">📦 {p.ingredientes[0].nombre}</span></div>)
-                    : <>
-                      <div className="pills">{(p.ingredientes ?? []).map(g => <span key={g.insumoId ?? g.nombre} className="pl ig2">{pillIngrediente(g)}</span>)}</div>
-                      <div className="pills">{(p.salsas ?? []).map(k => { const n = typeof k === 'string' ? k : k.nombre; return <span key={typeof k === 'string' ? k : k.insumoId} className="pl">🥫 {n}</span>; })}</div>
-                    </>}
+                  <div className="pills">{(p.ingredientes ?? []).map(g => <span key={g.insumoId ?? g.nombre} className="pl ig2">{pillIngrediente(g)}</span>)}</div>
+                  <div className="pills">{(p.salsas ?? []).map(k => { const n = typeof k === 'string' ? k : k.nombre; return <span key={typeof k === 'string' ? k : k.insumoId} className="pl">🥫 {n}</span>; })}</div>
                 </td>
                 <td>
                   <button className="btn s y" onClick={() => onEditar(p)}>Editar</button>{' '}
@@ -45,7 +43,7 @@ function Platos({ platos, onEditar, onBorrar }) {
   );
 }
 
-/** Pestaña Comidas: platos y bebidas, y extras. */
+/** Pestaña Comidas: Platos · Bebidas · Extras. */
 export default function Comidas() {
   const [ct, setCt] = useState('p');
   const [editando, setEditando] = useState(/** @type {undefined|null|any} */ (undefined));
@@ -63,12 +61,13 @@ export default function Comidas() {
   return (
     <>
       <div className="row" style={{ marginBottom: '1rem' }}>
-        <button className={`btn s ${ct === 'p' ? 'y' : ''}`} onClick={() => setCt('p')}>Platos y bebidas</button>
+        <button className={`btn s ${ct === 'p' ? 'y' : ''}`} onClick={() => setCt('p')}>Platos</button>
+        <button className={`btn s ${ct === 'b' ? 'y' : ''}`} onClick={() => setCt('b')}>Bebidas</button>
         <button className={`btn s ${ct === 'x' ? 'y' : ''}`} onClick={() => setCt('x')}>Extras</button>
       </div>
-      {ct === 'x'
-        ? <Extras extras={ex.data} platos={pl.data} insumos={ins.data} recargar={recargar} />
-        : <Platos platos={pl.data} onEditar={setEditando} onBorrar={borrar} />}
+      {ct === 'x' && <Extras extras={ex.data} platos={pl.data} insumos={ins.data} recargar={recargar} />}
+      {ct === 'b' && <FichasBebida fichas={soloBebidas(pl.data)} recargar={pl.recargar} />}
+      {ct === 'p' && <Platos platos={soloPlatos(pl.data)} onEditar={setEditando} onBorrar={borrar} />}
       {editando !== undefined && (
         <PlatoModal plato={editando} platos={pl.data} extras={ex.data} insumos={ins.data}
           onCerrar={() => setEditando(undefined)} onGuardado={() => { setEditando(undefined); pl.recargar(); }} />

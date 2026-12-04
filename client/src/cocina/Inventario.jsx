@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import { useCarga } from './hooks.js';
 import { fd, fmtStock, money, nivel, stockBajo, textoEliminar } from './util.js';
-import { filtrarCompras, nombreSurtidor, surtidorCompra, totalInvertido, ultimaCompra, validarCompra } from './inventario.js';
+import { CATEGORIAS, deCategoria, filtrarCompras, nombreSurtidor, nombreTipo, surtidorCompra, totalInvertido, ultimaCompra, validarCompra } from './inventario.js';
 import { aviso, exito, toastError } from './toast.js';
 import SelectUnidad from './SelectUnidad.jsx';
 import MedidasPropias from './MedidasPropias.jsx';
+import TiposBebida from './TiposBebida.jsx';
 
-const VACIO = { nombre: '', tipo: 'insumo', cantidad: '', unidad: 'und', costo: '', surtidor: 'tienda' };
+const VACIO = { nombre: '', tipo: 'insumo', cantidad: '', unidad: 'und', costo: '', surtidor: 'tienda', tipoBebidaId: '', tamano: '' };
 
 /**
  * Historial de compras con buscador (hc original). Se reutiliza en Reporte.
@@ -34,16 +35,17 @@ export function HistorialCompras({ compras, onAnular }) {
 }
 
 /** Tabla de insumos o salsas (it original). */
-function TablaInsumos({ lista, compras, surtidores, onCantidad, onBorrar }) {
+function TablaInsumos({ lista, compras, surtidores, tipos, bebida, onCantidad, onBorrar }) {
   return (
     <table>
       <tbody>
-        <tr><th>Producto</th><th>Ingresó</th><th>Cantidad</th><th>Surtidor</th><th>Costo</th><th>Invertido</th><th>Registró</th><th>Nivel</th><th></th></tr>
+        <tr><th>Producto</th>{bebida && <><th>Tipo</th><th>Tamaño</th></>}<th>Ingresó</th><th>Cantidad</th><th>Surtidor</th><th>Costo</th><th>Invertido</th><th>Registró</th><th>Nivel</th><th></th></tr>
         {lista.length ? lista.map(x => {
           const u = ultimaCompra(compras, x.id), r = nivel(x);
           return (
             <tr key={x.id}>
               <td><b>{x.nombre}</b></td>
+              {bebida && <><td>{nombreTipo(x, tipos)}</td><td>{x.tamano || '—'}</td></>}
               <td>{u ? fd(u.fecha) : '—'}</td>
               <td>
                 <input key={x.stock} type="number" step="any" min="0" defaultValue={fmtStock(x.stock)} style={{ width: '6.5rem' }}
@@ -58,7 +60,7 @@ function TablaInsumos({ lista, compras, surtidores, onCantidad, onBorrar }) {
               <td><button className="btn s" aria-label="Eliminar" onClick={() => onBorrar(x)}>✕</button></td>
             </tr>
           );
-        }) : <tr><td colSpan={9}>Sin productos</td></tr>}
+        }) : <tr><td colSpan={bebida ? 11 : 9}>Sin productos</td></tr>}
       </tbody>
     </table>
   );
@@ -85,9 +87,13 @@ export default function Inventario() {
   const com = useCarga('/api/compras', /** @type {any[]} */ ([]));
   const sur = useCarga('/api/surtidores', /** @type {any[]} */ ([]));
   const tot = useCarga('/api/inventario/totales', /** @type {any} */ (null));
+  const tip = useCarga('/api/tipos-bebida', /** @type {any[]} */ ([]));
+  const [cat, setCat] = useState('todas');
   const [enUso, setEnUso] = useState(/** @type {null|{x:any, detalles:any[]}} */ (null));
   const [f, setF] = useState(VACIO);
   const set = k => e => setF({ ...f, [k]: e.target.value });
+  const beb = f.tipo === 'bebida';
+  const existente = ins.data.find(x => x.nombre.trim().toLowerCase() === f.nombre.trim().toLowerCase());
 
   async function onCantidad(x, v) {
     if (v === '' || !(+v >= 0) || +v === fmtStock(x.stock)) return;
@@ -137,7 +143,7 @@ Se resta del stock y se borra definitivamente.`)) return;
     recargarTodo();
   }
 
-  const props = { compras: com.data, surtidores: sur.data, onCantidad, onBorrar };
+  const props = { compras: com.data, surtidores: sur.data, tipos: tip.data, onCantidad, onBorrar };
   return (
     <>
       <h2>Inventario</h2>
@@ -149,10 +155,21 @@ Se resta del stock y se borra definitivamente.`)) return;
         <div className="fg">
           <input list="ls" placeholder="Producto (nuevo o existente)" value={f.nombre} onChange={set('nombre')} />
           <datalist id="ls">{ins.data.map(x => <option key={x.id}>{x.nombre}</option>)}</datalist>
-          <select aria-label="Tipo" value={f.tipo} onChange={set('tipo')}><option value="insumo">Insumo</option><option value="salsa">Salsa</option></select>
-          <input type="number" step="any" placeholder="Cantidad" value={f.cantidad} onChange={set('cantidad')} />
-          <SelectUnidad value={f.unidad} onChange={set('unidad')} />
-          <input type="number" placeholder="Costo total COP" value={f.costo} onChange={set('costo')} />
+          <select aria-label="Categoría" value={f.tipo} onChange={set('tipo')}>
+            {CATEGORIAS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+          </select>
+          {beb && !existente && (
+            <>
+              <select aria-label="Tipo de bebida" value={f.tipoBebidaId} onChange={set('tipoBebidaId')}>
+                <option value="">Tipo de bebida…</option>
+                {tip.data.map(t => <option key={t.id} value={String(t.id)}>{t.nombre}</option>)}
+              </select>
+              <input placeholder="Tamaño (ej: 237 ml)" aria-label="Tamaño" value={f.tamano} onChange={set('tamano')} />
+            </>
+          )}
+          <input type="number" step={beb ? 1 : 'any'} min="0" placeholder={beb ? 'Cantidad (und)' : 'Cantidad'} aria-label="Cantidad" value={f.cantidad} onChange={set('cantidad')} />
+          {!beb && <SelectUnidad value={f.unidad} onChange={set('unidad')} />}
+          <input type="number" placeholder={beb ? 'Costo de compra total COP' : 'Costo total COP'} aria-label="Costo total COP" value={f.costo} onChange={set('costo')} />
           <select aria-label="Surtidor" value={f.surtidor} onChange={set('surtidor')}>
             <option value="tienda">🏪 Compra en tienda</option>
             {sur.data.map(z => <option key={z.id} value={String(z.id)}>🚚 {z.nombre}</option>)}
@@ -168,8 +185,20 @@ Se resta del stock y se borra definitivamente.`)) return;
           <button className="btn s" onClick={() => setEnUso(null)}>Cancelar</button>
         </div>
       )}
-      <div className="card scr" style={{ marginBottom: '1rem' }}><h3>Insumos</h3><TablaInsumos lista={ins.data.filter(x => x.tipo !== 'salsa')} {...props} /></div>
-      <div className="card scr" style={{ marginBottom: '1rem' }}><h3>Salsas</h3><TablaInsumos lista={ins.data.filter(x => x.tipo === 'salsa')} {...props} /></div>
+      <div className="row" style={{ marginBottom: '1rem', alignItems: 'center' }}>
+        <label style={{ margin: 0 }}>Ver categoría
+          <select aria-label="Filtrar por categoría" value={cat} onChange={e => setCat(e.target.value)}>
+            <option value="todas">Todas</option>
+            {CATEGORIAS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+          </select>
+        </label>
+      </div>
+      {CATEGORIAS.filter(([k]) => cat === 'todas' || cat === k).map(([k, t]) => (
+        <div key={k} className="card scr" style={{ marginBottom: '1rem' }}>
+          <h3>{t}</h3><TablaInsumos lista={deCategoria(ins.data, k)} bebida={k === 'bebida'} {...props} />
+        </div>
+      ))}
+      <TiposBebida tipos={tip.data} recargar={() => { tip.recargar(); ins.recargar(); }} />
       <MedidasPropias />
       <div className="card scr">
         <h3>Historial de compras</h3>

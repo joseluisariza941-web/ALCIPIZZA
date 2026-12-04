@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { api } from '../api.js';
 import { useCarga } from './hooks.js';
+import ConfirmarBorrar from './ConfirmarBorrar.jsx';
+import { exito, toastError } from './toast.js';
 import { Movimientos } from './Clientes.jsx';
 import { fd } from './util.js';
 import { TIPOS_MOV, puntosTxt } from './puntos.js';
@@ -13,10 +16,23 @@ export default function PuntosFidelidad() {
   const est = useCarga('/api/puntos/estadisticas', /** @type {any} */ (null));
   const cli = useCarga(`/api/puntos/clientes?q=${encodeURIComponent(q.trim())}`, /** @type {any[]} */ ([]));
   const e = est.data;
+  const [reiniciando, setReiniciando] = useState(false);
+
+  async function reiniciar() {
+    try {
+      await api.post('/api/admin/puntos/reiniciar', { confirmar: 'BORRAR' });
+      exito('Puntos de fidelidad reiniciados');
+      setReiniciando(false);
+      await Promise.all([est.recargar(), cli.recargar()]);
+    } catch (err) { toastError(err); }
+  }
 
   return (
     <>
-      <h3>Puntos de Fidelidad</h3>
+      <div className="row" style={{ alignItems: 'center', justifyContent: 'space-between' }}>
+        <h3>Puntos de Fidelidad</h3>
+        <button className="btn s" style={{ background: '#c4161c', color: '#fff' }} onClick={() => setReiniciando(true)}>Reiniciar Puntos de Fidelidad</button>
+      </div>
       {e && !e.activo && <p className="sm">El programa de puntos está apagado: los clientes no ganan ni canjean puntos (se activa en Ajustes).</p>}
       {e && (
         <div className="kpis">
@@ -66,6 +82,12 @@ export default function PuntosFidelidad() {
           </tbody>
         </table>
       </div>
+      {reiniciando && (
+        <ConfirmarBorrar titulo="Reiniciar Puntos de Fidelidad" boton="Reiniciar Puntos de Fidelidad" onConfirmar={reiniciar} onCerrar={() => setReiniciando(false)}>
+          <p><b>Todos los clientes quedarán con 0 puntos.</b></p>
+          <p className="sm">Se borra de verdad todo el historial de movimientos de puntos y no se puede deshacer. Los clientes se conservan.</p>
+        </ConfirmarBorrar>
+      )}
       {abierto && <Movimientos celular={abierto} onCerrar={() => setAbierto(null)} />}
     </>
   );

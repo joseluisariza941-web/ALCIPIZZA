@@ -44,7 +44,7 @@ export default function MedidaModal({ onCerrar, onCreada }) {
         <label>{base ? `Equivale a cuántos ${base}` : 'Factor frente a la unidad base de la familia'}
           <input type="number" step="any" min="0" value={f.factor} onChange={set('factor')} />
         </label>
-        <p className="sm">Solo se convierte entre medidas de la misma familia. Puedes archivarla después; no se borra.</p>
+        <p className="sm">Solo se convierte entre medidas de la misma familia. Puedes eliminarla después si no la usa nada.</p>
         <div className="row" style={{ marginTop: '1rem' }}>
           <button className="btn" disabled={enviando} onClick={guardar}>Guardar medida</button>
           <button className="btn y" onClick={onCerrar}>Cancelar</button>

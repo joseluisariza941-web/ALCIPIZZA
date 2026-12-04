@@ -303,7 +303,7 @@ export default function Ajustes() {
       </div>
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h3>Reportes</h3>
-        <p className="sm">Archiva las ventas, compras y bitácora actuales para empezar los reportes en cero. No se borra nada.</p>
+        <p className="sm">Borra de verdad los pedidos cobrados y cancelados y las compras para empezar los reportes en cero. Los pedidos en curso y por cobrar se quedan.</p>
         <button className="btn s" style={PELIGRO} onClick={() => setReiniciando(true)}>Reiniciar reportes</button>
       </div>
       <div className="svb"><button className="btn" onClick={guardar}>💾 Guardar cambios</button></div>
