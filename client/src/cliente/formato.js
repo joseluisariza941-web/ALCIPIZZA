@@ -21,3 +21,17 @@ export const h12 = n => {
  * @param {{ precioUnitario:number }} c
  */
 export const precioItem = c => c.precioUnitario || 0;
+
+/** Cantidad de una línea (ItemPedido o ítem del carrito); sin dato vale 1. @param {{ cantidad?:number }} c */
+export const cantidadItem = c => (Number(c?.cantidad) > 0 ? Number(c.cantidad) : 1);
+
+/** Subtotal de una línea de pedido de la API: precio por unidad × cantidad. @param {{ precioUnitario:number, cantidad?:number }} c */
+export const subtotalItem = c => precioItem(c) * cantidadItem(c);
+
+/** Nombre con su cantidad cuando es más de una: "2 × Hamburguesa Clásica". @param {{ cantidad?:number }} c @param {string} nombre */
+export const conCantidad = (c, nombre) => (cantidadItem(c) > 1 ? `${cantidadItem(c)} × ${nombre}` : nombre);
+
+/** Con qué se pagó: el método, o el desglose "Nequi $30.000 + Efectivo $17.000" si fue pago mixto. @param {any} o Pedido de la API */
+export const textoPagadoCon = o => (Array.isArray(o?.pagos) && o.pagos.length > 1
+  ? o.pagos.map(p => `${p.metodoPago?.nombre || p.metodoPago?.codigo || ""} ${pesos(p.monto)}`).join(' + ')
+  : o?.metodoPago?.nombre || '');

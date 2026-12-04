@@ -141,7 +141,7 @@ describe('Pestaña Pedidos', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Confirmar pago' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Efectivo' }));
     const call = f.mock.calls.find(([u, o]) => u === '/api/pedidos/1/pago' && o.method === 'POST');
-    expect(JSON.parse(call[1].body)).toEqual({ metodoPago: 'ef' });
+    expect(JSON.parse(call[1].body)).toEqual({ pagos: [{ metodo: 'ef', monto: 21000 }] });
   });
 
   it('el botón de WhatsApp abre el ticket', async () => {

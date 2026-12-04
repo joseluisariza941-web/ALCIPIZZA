@@ -13,11 +13,11 @@ import DetalleItem from '../components/DetalleItem.jsx';
 import IconoWhatsApp from '../components/IconoWhatsApp.jsx';
 import { toast } from '../components/toast.jsx';
 import { logoDe, usePublicConfig } from '../components/ConfigContext.jsx';
-import { pesos } from '../cliente/formato.js';
+import { conCantidad, pesos } from '../cliente/formato.js';
 import { faltaMinimo, textoMinimo } from '../cliente/domicilio.js';
 import { IconoMesa } from '../components/IconoMesa.jsx';
 import { estaAbierto, filasHorario } from '../cliente/horario.js';
-import { DESTINOS, itemDeCombo, cuerpoCotizar, cuerpoPedido, formDePedido, itemsDePedido, pideMesa, totalCarrito, validarPedido } from '../cliente/carrito.js';
+import { DESTINOS, agregarItem, itemDeCombo, subtotalLinea, cuerpoCotizar, cuerpoPedido, formDePedido, itemsDePedido, pideMesa, totalCarrito, validarPedido } from '../cliente/carrito.js';
 import { borrarEdicion, guardarTirilla, leerEdicion, leerTirilla, urlTirilla } from '../cliente/tirillaLocal.js';
 
 export default function ClientePage() {
@@ -192,7 +192,7 @@ function Cliente() {
     }
   };
 
-  const agregarCombo = combo => { setItems(l => [...l, itemDeCombo(combo)]); toast('Combo agregado a tu pedido', 'exito'); };
+  const agregarCombo = (combo, cantidad = 1) => { setItems(l => agregarItem(l, itemDeCombo(combo, cantidad))); toast('Combo agregado a tu pedido', 'exito'); };
   const alCarrusel = item => {
     const a = accionCarrusel(item, { combos, platos });
     if (a.tipo === 'combo') agregarCombo(a.combo);
@@ -217,7 +217,7 @@ function Cliente() {
           puntos={puntos} cotizacion={cotizacion} />
       </div>
       {elegido && <PersonalizarPlato plato={elegido} onCerrar={() => setElegido(null)}
-        onAgregar={it => { setItems(l => [...l, it]); setElegido(null); }} />}
+        onAgregar={it => { setItems(l => agregarItem(l, it)); setElegido(null); }} />}
       {confirmar && (
         <Modal>
           <div className="card" style={{ maxWidth: 430, width: '92%', maxHeight: '92vh', overflow: 'auto' }}>
@@ -225,9 +225,9 @@ function Cliente() {
             <p className="sm" style={{ margin: '.4rem 0' }}>Revisa que todo esté bien antes de enviarlo a cocina.</p><hr />
             {items.map((it, i) => (
               <p className="r" key={i}>
-                <span>{it.emoji} <b>{it.nombre}</b> ({it.variante})
+                <span>{it.emoji} <b>{conCantidad(it, it.nombre)}</b> ({it.variante})
                   <DetalleItem componentes={it.componentes} sin={it.sin} extras={it.extrasNombres} salsas={it.salsas} salsasQuitadas={it.salsasQuitadas} nota={it.nota} /></span>
-                <b>{pesos(it.precio)}</b>
+                <b>{pesos(subtotalLinea(it))}</b>
               </p>
             ))}
             <hr />

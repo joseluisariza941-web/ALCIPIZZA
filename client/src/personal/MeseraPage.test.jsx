@@ -99,7 +99,7 @@ describe('MeseraPage · nuevo pedido', () => {
   it('las bebidas no muestran ingredientes ni "Pedir con todo"; quitar un ítem del pre-ticket', async () => {
     const { u } = montar();
     await u.click(await screen.findByRole('button', { name: 'Bebidas' }));
-    await u.click(screen.getByRole('button', { name: 'Elegir y personalizar' }));
+    await u.click(screen.getByRole('button', { name: 'Elegir tamaño' }));
     expect(modal().queryByText(/Toca lo que quieras quitar/)).not.toBeInTheDocument();
     expect(modal().queryByRole('button', { name: 'Pedir con todo' })).not.toBeInTheDocument();
     await u.click(modal().getByRole('button', { name: 'Agregar' }));
@@ -130,7 +130,7 @@ describe('MeseraPage · nuevo pedido', () => {
     expect(await screen.findByText('PEDIDO #9')).toBeInTheDocument();
     const [, opts] = llamada(f, 'POST', '/api/pedidos');
     expect(JSON.parse(opts.body)).toEqual({ destino: 'Mesa 2', mesa: 2,
-      items: [{ platoId: 1, varianteId: 10, extras: [], salsas: ['Ketchup', 'Rosada'], sin: [], nota: '' }] });
+      items: [{ platoId: 1, varianteId: 10, extras: [], salsas: ['Ketchup', 'Rosada'], sin: [], nota: '', cantidad: 1 }] });
     expect(ticket().getByText('Elige un plato del menú para empezar tu pedido.')).toBeInTheDocument();
   });
 
@@ -202,7 +202,7 @@ describe('MeseraPage · puntos', () => {
     await u.selectOptions(modal().getByLabelText('Canjes a aplicar'), '1');
     await u.click(modal().getByRole('button', { name: 'Nequi' }));
     expect(await modal().findByText('Total cobrado: $27.000')).toBeInTheDocument();
-    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/6/pago')[1].body)).toEqual({ metodoPago: 'nq', celular: '3001234567', canjearPuntos: 100 });
+    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/6/pago')[1].body)).toEqual({ pagos: [{ metodo: 'nq', monto: 27000 }], celular: '3001234567', canjearPuntos: 100 });
   });
 
   it('muestra las etiquetas del cliente y los descuentos en la tarjeta', async () => {
@@ -254,7 +254,7 @@ describe('MeseraPage · historial', () => {
     expect(modal().getByText('Total $28.000 · ¿Cómo pagó?')).toBeInTheDocument();
     await u.click(modal().getByRole('button', { name: 'Nequi' }));
     await waitFor(() => expect(llamada(f, 'POST', '/api/pedidos/8/pago')).toBeTruthy());
-    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ metodoPago: 'nq' });
+    expect(JSON.parse(llamada(f, 'POST', '/api/pedidos/8/pago')[1].body)).toEqual({ pagos: [{ metodo: 'nq', monto: 28000 }] });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -269,7 +269,7 @@ describe('MeseraPage · historial', () => {
     await u.click(modal().getByRole('button', { name: '✅ Confirmar y enviar' }));
     await waitFor(() => expect(llamada(f, 'PUT', '/api/pedidos/5')).toBeTruthy());
     expect(JSON.parse(llamada(f, 'PUT', '/api/pedidos/5')[1].body)).toEqual({ destino: 'Mesa 2', mesa: 2,
-      items: [{ platoId: 1, varianteId: 11, extras: [], salsas: ['Ketchup'], sin: [], nota: '' }] });
+      items: [{ platoId: 1, varianteId: 11, extras: [], salsas: ['Ketchup'], sin: [], nota: '', cantidad: 1 }] });
     expect(await screen.findByText('PRE-TICKET')).toBeInTheDocument();
   });
 

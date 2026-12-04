@@ -1,5 +1,5 @@
 // Enlace de WhatsApp con el texto del pedido (waLink original, adaptado al Pedido de la API).
-import { fechaCorta, lineasCombo, pesos, precioItem } from './formato.js';
+import { conCantidad, textoPagadoCon, fechaCorta, lineasCombo, pesos, subtotalItem } from './formato.js';
 import { lineaSalsasQuitadas } from './menu.js';
 
 /**
@@ -14,7 +14,7 @@ export function waLink(o, cfg) {
     fechaCorta(o.creadoEn),
     `${o.destino}${o.cliente ? ' · ' + o.cliente : ''}${o.telefono ? ' · Tel ' + o.telefono : ''}${o.direccion ? ' · ' + o.direccion : ''}`,
     '',
-    ...o.items.map(c => `• ${c.nombre} (${c.variante}) ${pesos(precioItem(c))}`
+    ...o.items.map(c => `• ${conCantidad(c, c.nombre)} (${c.variante}) ${pesos(subtotalItem(c))}`
       + (c.componentes?.length ? ' · lleva: ' + lineasCombo(c.componentes).join(', ') : '')
       + (c.sin?.length ? ' · sin ' + c.sin.join(', ') : '')
       + (c.salsasQuitadas?.length ? ' · ' + lineaSalsasQuitadas(c.salsasQuitadas) : '')
@@ -23,7 +23,7 @@ export function waLink(o, cfg) {
       + (c.nota ? ' · "' + c.nota + '"' : '')),
     '',
     `*TOTAL ${pesos(o.total)}*`,
-    o.pagoEstado === 'pagado' ? 'Pagado con ' + mp : 'Pago pendiente' + (mp ? ' (' + mp + ')' : ''),
+    o.pagoEstado === 'pagado' ? 'Pagado con ' + textoPagadoCon(o) : 'Pago pendiente' + (mp ? ' (' + mp + ')' : ''),
     o.mesera ? 'Mesera: ' + o.mesera.nombre : 'Compra web',
   ];
   return `https://wa.me/57${cfg.tel}?text=${encodeURIComponent(t.join('\n'))}`;

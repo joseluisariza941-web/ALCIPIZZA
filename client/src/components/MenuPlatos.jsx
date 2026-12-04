@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { pesos } from '../cliente/formato.js';
 import { esBebida } from '../cliente/carrito.js';
 import { categoriasMenu } from '../cliente/menu.js';
+import TarjetaTipoBebida from './TarjetaTipoBebida.jsx';
 
 /**
  * @param {{ platos: import('../cliente/carrito.js').Plato[], onElegir: (p: import('../cliente/carrito.js').Plato) => void }} p
@@ -20,6 +21,7 @@ export default function MenuPlatos({ platos, onElegir }) {
       <div className="grid">
         {lista.length ? lista.map(p => {
           const b = esBebida(p.categoria);
+          if (b) return <TarjetaTipoBebida key={p.id} plato={p} onElegir={onElegir} />;
           return (
             <div className="card" key={p.id}>
               {p.imagenUrl ? <Medio className="pim" src={p.imagenUrl} tipo={p.imagenTipo} alt={p.nombre} /> : <div className="em">{p.emoji}</div>}

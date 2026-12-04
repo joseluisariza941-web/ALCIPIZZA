@@ -162,7 +162,7 @@ describe('CobroModal · QR', () => {
     await u.click(modal().getByRole('button', { name: 'Nequi' }));
     await u.click(modal().getByRole('button', { name: 'Confirmar pago recibido' }));
     await waitFor(() => expect(pagoLlamado(f)).toBeTruthy());
-    expect(JSON.parse(pagoLlamado(f)[1].body)).toEqual({ metodoPago: 'nq' });
+    expect(JSON.parse(pagoLlamado(f)[1].body)).toEqual({ pagos: [{ metodo: 'nq', monto: 28000 }] });
     await waitFor(() => expect(onCerrar).toHaveBeenCalled());
   });
 

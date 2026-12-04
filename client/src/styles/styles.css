@@ -149,3 +149,8 @@ html[data-p=vinotinto] :is(.st,.bd,.pl:not(.ig2),.chip:not(.off),.btn.y,.dr.hoy)
 .tablaw{overflow-x:auto}
 .estrella{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}.estrella .pim{width:180px;height:120px;margin:0}
 .fmedia{max-width:100%;max-height:160px;border:3px solid var(--ln);border-radius:12px}
+
+/* Contador de cantidad (platos, bebidas y combos) */
+.cnt{display:flex;align-items:center;gap:.6rem;margin:.8rem 0 .2rem}.cnt .cnt-t{font-weight:700;margin-right:auto}.cnt output{min-width:2ch;text-align:center;font-weight:800;font-size:1.2rem}.cnt .btn{min-width:2.2rem;padding:.2em .6em}
+/* Pago mixto */
+.mixto{display:grid;gap:.5rem;margin:.6rem 0}.mixto label{display:flex;justify-content:space-between;align-items:center;gap:.6rem}.mixto input{max-width:9rem;text-align:right}.mixto .resta.ok{color:#1e7a34;font-weight:700}.mixto .resta.mal{color:#c4161c;font-weight:700}.mixto .qrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.6rem;text-align:center}.mixto .qrs img{width:100%;max-width:200px}

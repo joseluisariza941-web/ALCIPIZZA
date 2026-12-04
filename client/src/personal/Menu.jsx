@@ -5,6 +5,8 @@ import { esBebida, itemDesdeSeleccion } from './carrito.js';
 import { Modal } from './componentes.jsx';
 import { pesos } from './formato.js';
 import { categoriasMenu } from '../cliente/menu.js';
+import Contador from '../components/Contador.jsx';
+import TarjetaTipoBebida from '../components/TarjetaTipoBebida.jsx';
 
 /** @typedef {import('./carrito.js').Plato} Plato */
 
@@ -19,7 +21,7 @@ export function Menu({ platos, onElegir }) {
         {cats.map(c => <button key={c} className={'chip ct' + (c === cat ? ' on' : '')} onClick={() => setCat(c)}>{c}</button>)}
       </div>
       <div className="grid">
-        {vis.map(p => (
+        {vis.map(p => esBebida(p) ? <TarjetaTipoBebida key={p.id} plato={p} onElegir={onElegir} /> : (
           <div className="card" key={p.id}>
             {p.imagenUrl ? <Medio className="pim" src={p.imagenUrl} tipo={p.imagenTipo} alt={p.nombre} /> : <div className="em">{p.emoji}</div>}
             <h3>{p.nombre}</h3>
@@ -55,20 +57,21 @@ export function Personalizar({ plato: p, onAgregar, onCerrar }) {
   const [sin, setSin] = useState(/** @type {string[]} */ ([]));
   const [salsas, setSalsas] = useState(/** @type {string[]} */ ([...(p.salsas || [])]));
   const [nota, setNota] = useState('');
+  const [cantidad, setCantidad] = useState(1);
 
   const tocarExtra = x => {
     if (extras.includes(x.id)) return setExtras(extras.filter(id => id !== x.id));
     const mismoGrupo = x.grupo ? p.extras.filter(e => e.grupo === x.grupo).map(e => e.id) : [];
     setExtras([...extras.filter(id => !mismoGrupo.includes(id)), x.id]);
   };
-  const agregar = todo => onAgregar(itemDesdeSeleccion(p, { varianteId, extras, sin, salsas, nota }, todo));
+  const agregar = todo => onAgregar(itemDesdeSeleccion(p, { varianteId, extras, sin, salsas, nota, cantidad }, todo));
 
   return (
     <Modal etiqueta={p.nombre}>
       <div className="card" style={{ maxWidth: 440, width: '92%', maxHeight: '92vh', overflow: 'auto' }}>
-        {p.imagenUrl && <Medio className="pim" style={{ height: 200 }} src={p.imagenUrl} tipo={p.imagenTipo} alt={p.nombre} />}
-        <h2>{p.emoji} {p.nombre}</h2>
-        <label>Tamaño / tipo</label>
+        {(p.tipoBebida?.mediaUrl || p.imagenUrl) && <Medio className="pim" style={{ height: 200 }} src={p.tipoBebida?.mediaUrl || p.imagenUrl} tipo={p.tipoBebida?.mediaUrl ? p.tipoBebida.mediaTipo : p.imagenTipo} alt={p.tipoBebida?.nombre || p.nombre} />}
+        <h2>{p.emoji} {p.tipoBebida?.nombre || p.nombre}</h2>
+        <label>{b ? 'Tamaño' : 'Tamaño / tipo'}</label>
         <div className="row">
           {p.variantes.map(v => (
             <button key={v.id} className={'chip vr' + (v.id === varianteId ? ' on' : '')} onClick={() => setVariante(v.id)}>{v.nombre} · {pesos(v.precio)}</button>
@@ -95,6 +98,7 @@ export function Personalizar({ plato: p, onAgregar, onCerrar }) {
           </div>
         </> : null}
         <input placeholder="Nota (ej: bien asada)" style={{ marginTop: '.8rem' }} value={nota} onChange={e => setNota(e.target.value)} />
+        <Contador valor={cantidad} onCambiar={setCantidad} />
         <div className="row" style={{ marginTop: '.8rem' }}>
           <button className="btn" onClick={() => agregar(false)}>Agregar</button>
           {!b && <button className="btn y" onClick={() => agregar(true)}>Pedir con todo</button>}

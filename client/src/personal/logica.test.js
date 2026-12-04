@@ -44,7 +44,7 @@ describe('carrito', () => {
   it('arma un ítem con la variante, extras y precio sumado', () => {
     const it = itemDesdeSeleccion(PIZZA, { varianteId: 11, extras: [4, 5], sin: ['Jamón'], salsas: ['Ketchup'], nota: ' bien asada ' });
     expect(it).toEqual({
-      platoId: 1, varianteId: 11, nombre: 'Pizza', emoji: '🍕', variante: 'Mediana', precio: 33000,
+      platoId: 1, cantidad: 1, varianteId: 11, nombre: 'Pizza', emoji: '🍕', variante: 'Mediana', precio: 33000,
       extras: [{ id: 4, nombre: 'Queso extra', precio: 3000 }, { id: 5, nombre: 'Tocineta', precio: 2000 }],
       sin: ['Jamón'], salsas: ['Ketchup'], salsasQuitadas: ['Rosada'], nota: 'bien asada',
     });
@@ -78,11 +78,11 @@ describe('carrito', () => {
     const it = itemDesdeSeleccion(PIZZA, { varianteId: 11, extras: [4], sin: [], salsas: ['Rosada'], nota: '' });
     expect(cuerpoPedido([it], { destino: 'Mesa 3', cliente: 'no va', direccion: 'no va', telefono: 'no va' })).toEqual({
       destino: 'Mesa 3', mesa: 3,
-      items: [{ platoId: 1, varianteId: 11, extras: [4], salsas: ['Rosada'], sin: [], nota: '' }],
+      items: [{ platoId: 1, varianteId: 11, extras: [4], salsas: ['Rosada'], sin: [], nota: '', cantidad: 1 }],
     });
     expect(cuerpoPedido([it], { destino: 'Domicilio', cliente: ' Ana ', direccion: 'Cra 1', telefono: '' })).toEqual({
       destino: 'Domicilio', cliente: 'Ana', direccion: 'Cra 1',
-      items: [{ platoId: 1, varianteId: 11, extras: [4], salsas: ['Rosada'], sin: [], nota: '' }],
+      items: [{ platoId: 1, varianteId: 11, extras: [4], salsas: ['Rosada'], sin: [], nota: '', cantidad: 1 }],
     });
   });
 
@@ -90,7 +90,7 @@ describe('carrito', () => {
     const pedido = { items: [{ id: 99, platoId: 1, nombre: 'Pizza', emoji: '🍕', variante: 'Mediana', precioUnitario: 31000, nota: 'x',
       extras: [{ id: 4, nombre: 'Queso extra', precio: 3000 }], salsas: ['Ketchup'], sin: ['Queso'] }] };
     expect(carritoDesdePedido(pedido, [PIZZA])).toEqual([{
-      platoId: 1, varianteId: 11, nombre: 'Pizza', emoji: '🍕', variante: 'Mediana', precio: 31000,
+      platoId: 1, cantidad: 1, varianteId: 11, nombre: 'Pizza', emoji: '🍕', variante: 'Mediana', precio: 31000,
       extras: [{ id: 4, nombre: 'Queso extra', precio: 3000 }], sin: ['Queso'], salsas: ['Ketchup'], salsasQuitadas: [], nota: 'x',
     }]);
   });

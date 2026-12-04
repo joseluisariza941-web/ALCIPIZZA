@@ -4,9 +4,9 @@ import DetalleItem from './DetalleItem.jsx';
 import { toast } from './toast.jsx';
 import { api } from '../api.js';
 import { IconoMesa } from './IconoMesa.jsx';
-import { pesos } from '../cliente/formato.js';
+import { conCantidad, pesos } from '../cliente/formato.js';
 import { faltaMinimo, textoMinimo } from '../cliente/domicilio.js';
-import { DESTINOS, celularValido, normalizarCelular, pideDireccion, pideMesa, pideTelefono, totalCarrito } from '../cliente/carrito.js';
+import { DESTINOS, celularValido, normalizarCelular, pideDireccion, pideMesa, pideTelefono, subtotalLinea, totalCarrito } from '../cliente/carrito.js';
 
 /**
  * Formulario vacío para un destino (chd original: conserva el método de pago).
@@ -54,9 +54,9 @@ export default function PreTicket({
       <h3>PRE-TICKET</h3><hr />
       {items.length ? items.map((c, i) => (
         <p className="r" key={i}>
-          <span>{c.emoji} {c.nombre} <small>({c.variante})</small>
+          <span>{c.emoji} {conCantidad(c, c.nombre)} <small>({c.variante})</small>
             <DetalleItem componentes={c.componentes} sin={c.sin} extras={c.extrasNombres} salsas={c.salsas} salsasQuitadas={c.salsasQuitadas} nota={c.nota} /></span>
-          <span>{pesos(c.precio)} <button className="x" aria-label="Quitar" onClick={() => onQuitar(i)}>✕</button></span>
+          <span>{pesos(subtotalLinea(c))} <button className="x" aria-label="Quitar" onClick={() => onQuitar(i)}>✕</button></span>
         </p>
       )) : <p className="sm">Elige un plato del menú para empezar tu pedido.</p>}
       <hr />

@@ -1,4 +1,4 @@
-// Cobro del pedido: método de pago y, si los puntos están activos, canje en caja. Lo usan mesera y cocina.
+// Cobro del pedido: método de pago (uno o varios, con el monto de cada uno) y, si los puntos están activos, canje en caja. Lo usan mesera y cocina.
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useAlertas } from '../components/Alertas.jsx';
@@ -21,6 +21,18 @@ export function maxCanjes(saldo, total, p) {
 }
 
 /**
+ * Pagos a enviar y cuánto falta o sobra. Con un solo método el monto es el total; con varios se leen los montos escritos.
+ * @param {number} total @param {string[]} codigos @param {Record<string,string>} montos
+ * @returns {{ pagos:{metodo:string, monto:number}[], suma:number, diferencia:number, ok:boolean }}
+ */
+export function resumenPagos(total, codigos, montos) {
+  if (codigos.length === 1) return { pagos: [{ metodo: codigos[0], monto: total }], suma: total, diferencia: 0, ok: total > 0 };
+  const pagos = codigos.map(c => ({ metodo: c, monto: Number(String(montos[c] || '').replace(/\D/g, '')) || 0 }));
+  const suma = pagos.reduce((a, p) => a + p.monto, 0);
+  return { pagos, suma, diferencia: suma - total, ok: codigos.length > 1 && suma === total && pagos.every(p => p.monto > 0) };
+}
+
+/**
  * @param {{ o:any, pagos:{codigo:string, nombre:string, numero?:string, qrUrl?:string|null}[], puntos?:{activo:boolean, puntosCanje:number, descuentoCanje:number},
  *   onCobrado?:(pedido:any)=>void, onCerrar:()=>void }} p
  */
@@ -34,6 +46,9 @@ export default function CobroModal({ o, pagos, puntos, onCobrado, onCerrar }) {
   const [enviando, setEnviando] = useState(false);
   const [hecho, setHecho] = useState(/** @type {any} */ (null));
   const [conQr, setConQr] = useState(/** @type {any} */ (null));
+  const [mixto, setMixto] = useState(false);
+  const [elegidos, setElegidos] = useState(/** @type {string[]} */ ([]));
+  const [montos, setMontos] = useState(/** @type {Record<string,string>} */ ({}));
 
   const tieneCelular = celular.trim() !== '';
   const max = saldo === null ? 0 : maxCanjes(saldo, o.total, puntos);
@@ -51,10 +66,14 @@ export default function CobroModal({ o, pagos, puntos, onCobrado, onCerrar }) {
     } catch (e) { setError(e.message || 'No se pudo consultar el saldo'); }
   }
 
-  async function pagar(codigo) {
+  const aCobrar = o.total - descuento;
+  const mix = resumenPagos(aCobrar, elegidos, montos);
+  const alternarMetodo = codigo => setElegidos(l => (l.includes(codigo) ? l.filter(c => c !== codigo) : [...l, codigo]));
+
+  async function pagar(lista) {
     if (enviando) return;
     /** @type {Record<string, any>} */
-    const body = { metodoPago: codigo };
+    const body = { pagos: lista };
     if (activo && tieneCelular) {
       if (!celularValido(celular)) return setError('Escribe un celular válido (10 dígitos que empiezan por 3)');
       body.celular = normalizarCelular(celular);
@@ -72,7 +91,7 @@ export default function CobroModal({ o, pagos, puntos, onCobrado, onCerrar }) {
   }
 
   // Método con QR: primero se muestra grande para que el cliente pague y luego se confirma.
-  const elegir = x => (x.qrUrl ? setConQr(x) : pagar(x.codigo));
+  const elegir = x => (x.qrUrl ? setConQr(x) : pagar([{ metodo: x.codigo, monto: aCobrar }]));
 
   if (conQr && !hecho) {
     return (
@@ -81,10 +100,10 @@ export default function CobroModal({ o, pagos, puntos, onCobrado, onCerrar }) {
           <h2>{conQr.nombre}</h2>
           {conQr.numero && <p style={{ fontSize: '1.2rem' }}><b>{conQr.numero}</b></p>}
           <img src={conQr.qrUrl} alt={`QR de pago ${conQr.nombre}`} style={{ width: '100%', maxWidth: 320, display: 'block', margin: '.6rem auto' }} />
-          <p><b>Total a cobrar: {pesos(o.total - descuento)}</b></p>
+          <p><b>Total a cobrar: {pesos(aCobrar)}</b></p>
           {error && <p role="alert" className="sm" style={{ color: 'var(--rd, #c0392b)', margin: '.4rem 0' }}>{error}</p>}
           <div className="row" style={{ marginTop: '.8rem', justifyContent: 'center' }}>
-            <button className="btn" disabled={enviando} onClick={() => pagar(conQr.codigo)}>Confirmar pago recibido</button>
+            <button className="btn" disabled={enviando} onClick={() => pagar([{ metodo: conQr.codigo, monto: aCobrar }])}>Confirmar pago recibido</button>
             <button className="btn y" disabled={enviando} onClick={() => { setConQr(null); setError(''); }}>Volver</button>
           </div>
         </div>
@@ -138,9 +157,55 @@ export default function CobroModal({ o, pagos, puntos, onCobrado, onCerrar }) {
           </>
         )}
         {error && <p role="alert" className="sm" style={{ color: 'var(--rd, #c0392b)', margin: '.4rem 0' }}>{error}</p>}
-        <div className="row">
-          {pagos.map(x => <button key={x.codigo} className="btn y" disabled={enviando} onClick={() => elegir(x)}>{x.nombre}</button>)}
-        </div>
+        {!mixto && (
+          <>
+            <div className="row">
+              {pagos.map(x => <button key={x.codigo} className="btn y" disabled={enviando} onClick={() => elegir(x)}>{x.nombre}</button>)}
+            </div>
+            {pagos.length > 1 && <button className="btn s" style={{ marginTop: '.6rem' }} onClick={() => { setMixto(true); setError(''); }}>Pago mixto (varios métodos)</button>}
+          </>
+        )}
+        {mixto && (
+          <div className="mixto">
+            <p className="sm">Elige los métodos con los que pagó el cliente.</p>
+            <div className="row">
+              {pagos.map(x => (
+                <button key={x.codigo} className={'chip' + (elegidos.includes(x.codigo) ? ' on' : '')} aria-pressed={elegidos.includes(x.codigo)}
+                  onClick={() => alternarMetodo(x.codigo)}>{x.nombre}</button>
+              ))}
+            </div>
+            {elegidos.length > 1 && elegidos.map(c => {
+              const nombre = pagos.find(x => x.codigo === c)?.nombre || c;
+              return (
+                <label key={c}>Monto {nombre}
+                  <input inputMode="numeric" value={montos[c] || ''} placeholder="$0"
+                    onChange={e => setMontos(m => ({ ...m, [c]: e.target.value.replace(/\D/g, '') }))} />
+                </label>
+              );
+            })}
+            {elegidos.length === 1 && <p className="sm">Monto: <b>{pesos(aCobrar)}</b> (el total)</p>}
+            {elegidos.length > 1 && (
+              <p className={'resta ' + (mix.diferencia === 0 ? 'ok' : 'mal')} role="status">
+                {mix.diferencia === 0 ? 'Cuadra: ' + pesos(mix.suma) : mix.diferencia < 0 ? 'Faltan ' + pesos(-mix.diferencia) : 'Sobran ' + pesos(mix.diferencia)}
+              </p>
+            )}
+            {elegidos.some(c => pagos.find(x => x.codigo === c)?.qrUrl) && (
+              <div className="qrs">
+                {elegidos.map(c => pagos.find(x => x.codigo === c)).filter(x => x?.qrUrl).map(x => (
+                  <div key={x.codigo}>
+                    <b>{x.nombre}</b>
+                    {x.numero && <div>{x.numero}</div>}
+                    <img src={x.qrUrl} alt={`QR de pago ${x.nombre}`} />
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="row">
+              <button className="btn" disabled={enviando || !mix.ok} onClick={() => pagar(mix.pagos)}>Confirmar pago</button>
+              <button className="btn y" disabled={enviando} onClick={() => { setMixto(false); setElegidos([]); setMontos({}); setError(''); }}>Un solo método</button>
+            </div>
+          </div>
+        )}
         <button className="btn s" style={{ marginTop: '1rem' }} onClick={onCerrar}>Cancelar</button>
       </div>
     </Modal>

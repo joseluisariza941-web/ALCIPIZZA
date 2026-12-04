@@ -20,7 +20,7 @@ describe('combos en el carrito', () => {
   });
 
   it('el cuerpo del pedido solo manda comboId y nota (el precio lo calcula el servidor)', () => {
-    expect(itemsPedido([{ ...itemDeCombo(COMBO), nota: 'sin hielo' }])).toEqual([{ comboId: 5, nota: 'sin hielo' }]);
+    expect(itemsPedido([{ ...itemDeCombo(COMBO), nota: 'sin hielo' }])).toEqual([{ comboId: 5, cantidad: 1, nota: 'sin hielo' }]);
   });
 
   it('itemsDePedido reconstruye un combo guardado', () => {
@@ -31,7 +31,7 @@ describe('combos en el carrito', () => {
 
   it('el carrito de la mesera también envía y reconstruye combos', () => {
     const cuerpo = cuerpoMesera([itemDeCombo(COMBO)], { destino: 'Mesa 2', mesa: 2 });
-    expect(cuerpo.items).toEqual([{ comboId: 5, nota: '' }]);
+    expect(cuerpo.items).toEqual([{ comboId: 5, cantidad: 1, nota: '' }]);
     const carrito = carritoDesdePedido({ items: [{ comboId: 5, nombre: 'Combo Familiar', precioUnitario: 30000, componentes: COMBO.componentes }] });
     expect(carrito[0]).toMatchObject({ comboId: 5, precio: 30000 });
   });

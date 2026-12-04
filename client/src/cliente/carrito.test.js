@@ -19,7 +19,7 @@ describe('crearItem', () => {
   it('toma la variante y los extras, y calcula el precio para mostrar', () => {
     const it1 = crearItem(hamburguesa, { varianteId: 22, extras: [2, 4], sin: ['Tomate'], salsas: ['Ketchup'], nota: 'bien asada' });
     expect(it1).toEqual({
-      platoId: 2, varianteId: 22, extras: [2, 4], salsas: ['Ketchup'], salsasQuitadas: ['Mayonesa'], sin: ['Tomate'], nota: 'bien asada',
+      platoId: 2, cantidad: 1, varianteId: 22, extras: [2, 4], salsas: ['Ketchup'], salsasQuitadas: ['Mayonesa'], sin: ['Tomate'], nota: 'bien asada',
       emoji: '🍔', nombre: 'Hamburguesa', variante: 'Doble carne', extrasNombres: ['Papas mediana', 'Queso extra'], precio: 27000,
     });
   });
@@ -77,7 +77,7 @@ describe('cuerpoPedido (formato de docs/API.md, sin precios)', () => {
     const b = cuerpoPedido(items, { destino: 'Domicilio', mesa: '2', cliente: ' Juan ', direccion: ' Cra 1 ', telefono: ' 300 ', metodoPago: 'nq' });
     expect(b).toEqual({
       destino: 'Domicilio', cliente: 'Juan', direccion: 'Cra 1', telefono: '300', metodoPago: 'nq',
-      items: [{ platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], sin: ['Tomate'], nota: 'x' }],
+      items: [{ platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], sin: ['Tomate'], nota: 'x', cantidad: 1 }],
     });
     expect(JSON.stringify(b)).not.toMatch(/precio/i);
   });
@@ -136,13 +136,13 @@ describe('cotizar (solo items y celular, el servidor calcula)', () => {
   it('manda items y normaliza el celular si viene', () => {
     expect(cuerpoCotizar(items, { celular: '+57 300 123 4567' })).toEqual({
       celular: '3001234567',
-      items: [{ platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], sin: ['Tomate'], nota: 'x' }],
+      items: [{ platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], sin: ['Tomate'], nota: 'x', cantidad: 1 }],
     });
   });
 
   it('sin celular solo manda items y nunca montos ni canje', () => {
     const b = cuerpoCotizar(items, {});
-    expect(b).toEqual({ items: [{ platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], sin: ['Tomate'], nota: 'x' }] });
+    expect(b).toEqual({ items: [{ platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], sin: ['Tomate'], nota: 'x', cantidad: 1 }] });
     expect(JSON.stringify(b)).not.toMatch(/precio|total|canjear/i);
   });
 });
@@ -157,7 +157,7 @@ describe('editar un pedido existente', () => {
 
   it('itemsDePedido vuelve a armar el carrito', () => {
     expect(itemsDePedido(pedido)).toEqual([{
-      platoId: 2, varianteId: 22, extras: [4], salsas: ['Ketchup'], salsasQuitadas: [], sin: ['Tomate'], nota: 'x',
+      platoId: 2, cantidad: 1, varianteId: 22, extras: [4], salsas: ['Ketchup'], salsasQuitadas: [], sin: ['Tomate'], nota: 'x',
       emoji: '🍔', nombre: 'Hamburguesa', variante: 'Doble carne', extrasNombres: ['Queso extra'], precio: 22000,
     }]);
   });

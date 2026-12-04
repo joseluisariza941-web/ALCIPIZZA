@@ -31,6 +31,6 @@ describe('MeseraPage · combos', () => {
     await u.click(tk.getByRole('button', { name: 'Enviar pedido' }));
     await u.click(within(document.querySelector('.md')).getByRole('button', { name: '✅ Confirmar y enviar' }));
     await screen.findByText('PEDIDO #9');
-    expect(cuerpo).toEqual({ destino: 'Mesa 2', mesa: 2, items: [{ comboId: 5, nota: '' }] });
+    expect(cuerpo).toEqual({ destino: 'Mesa 2', mesa: 2, items: [{ comboId: 5, cantidad: 1, nota: '' }] });
   });
 });

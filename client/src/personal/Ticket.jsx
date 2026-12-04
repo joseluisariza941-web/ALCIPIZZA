@@ -1,5 +1,7 @@
 // Pre-ticket y confirmación del pedido de la mesera (ticket() y conf() de la app original).
 import { opcionesDestino, totalCarrito } from './carrito.js';
+import { subtotalLinea } from '../cliente/carrito.js';
+import { conCantidad } from '../cliente/formato.js';
 import { DetalleItem, Modal, Total } from './componentes.jsx';
 import { pesos } from './formato.js';
 import { DestinoMesa } from '../components/IconoMesa.jsx';
@@ -24,8 +26,8 @@ export function Ticket({ cart, datos, mesas, edit, domicilioMinimo = 0, onDatos,
       <hr />
       {cart.length ? cart.map((c, i) => (
         <p className="r" key={i}>
-          <span>{c.emoji} {c.nombre} <small>({c.variante})</small><DetalleItem c={c} /></span>
-          <span>{pesos(c.precio)} <button className="x" aria-label="Quitar" onClick={() => onQuitar(i)}>✕</button></span>
+          <span>{c.emoji} {conCantidad(c, c.nombre)} <small>({c.variante})</small><DetalleItem c={c} /></span>
+          <span>{pesos(subtotalLinea(c))} <button className="x" aria-label="Quitar" onClick={() => onQuitar(i)}>✕</button></span>
         </p>
       )) : <p className="sm">Elige un plato del menú para empezar tu pedido.</p>}
       <hr />
@@ -62,7 +64,7 @@ export function Confirmar({ cart, datos, enviando, onConfirmar, onVolver }) {
         <p className="sm" style={{ margin: '.4rem 0' }}>Revisa que todo esté bien antes de enviarlo a cocina.</p>
         <hr />
         {cart.map((c, i) => (
-          <p className="r" key={i}><span>{c.emoji} <b>{c.nombre}</b> ({c.variante})<DetalleItem c={c} /></span><b>{pesos(c.precio)}</b></p>
+          <p className="r" key={i}><span>{c.emoji} <b>{conCantidad(c, c.nombre)}</b> ({c.variante})<DetalleItem c={c} /></span><b>{pesos(subtotalLinea(c))}</b></p>
         ))}
         <hr />
         <Total valor={totalCarrito(cart)} style={{ fontSize: '1.3rem' }} />

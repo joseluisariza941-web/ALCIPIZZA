@@ -1,5 +1,5 @@
 // Generador de PDF sin dependencias (mkpdf original como función pura) + tirilla en PDF + descarga.
-import { fechaCorta, lineasCombo, pesos, precioItem } from './formato.js';
+import { conCantidad, textoPagadoCon, fechaCorta, lineasCombo, pesos, subtotalItem } from './formato.js';
 import { lineaSalsasQuitadas } from './menu.js';
 
 /**
@@ -60,9 +60,9 @@ export function pdfRecibo(o, cfg, color) {
     `${cfg.n} · Pedido #${o.id}`,
     [fechaCorta(o.creadoEn), o.destino, o.cliente].filter(Boolean).join(' · '),
     ['Plato', 'Tamaño', 'Detalle', 'Precio'],
-    o.items.map(c => [c.nombre, c.variante, detalle(c), pesos(precioItem(c))]),
+    o.items.map(c => [conCantidad(c, c.nombre), c.variante, detalle(c), pesos(subtotalItem(c))]),
     [150, 110, 368, 100],
-    `TOTAL: ${pesos(o.total)}  ·  ${o.pagoEstado === 'pagado' ? 'Pagado con ' + mp : 'Pago pendiente' + (mp ? ' (' + mp + ')' : '')}`,
+    `TOTAL: ${pesos(o.total)}  ·  ${o.pagoEstado === 'pagado' ? 'Pagado con ' + textoPagadoCon(o) : 'Pago pendiente' + (mp ? ' (' + mp + ')' : '')}`,
     color,
   );
 }
