@@ -74,17 +74,17 @@ describe('CombosMenu', () => {
     mediaUrl: null, mediaTipo: null, componentes: [{ nombre: 'Hamburguesa', variante: 'Doble carne', cantidad: 2 }] }];
 
   it('no pinta nada sin combos', () => {
-    const { container } = render(<CombosMenu combos={[]} onAgregar={() => {}} />);
+    const { container } = render(<CombosMenu combos={[]} onElegir={() => {}} />);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('lista componentes, ahorro y fecha, y agrega el combo', async () => {
-    const onAgregar = vi.fn();
-    render(<CombosMenu combos={combos} onAgregar={onAgregar} />);
+  it('lista componentes, ahorro y fecha, y abre la personalización del combo', async () => {
+    const onElegir = vi.fn();
+    render(<CombosMenu combos={combos} onElegir={onElegir} />);
     expect(screen.getByText('2× Hamburguesa (Doble carne)')).toBeInTheDocument();
     expect(screen.getByText('Ahorras $8.000')).toBeInTheDocument();
     expect(screen.getByText('Hasta el 2026-12-31')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Agregar combo' }));
-    expect(onAgregar).toHaveBeenCalledWith(combos[0], 1);
+    await userEvent.click(screen.getByRole('button', { name: 'Personalizar combo' }));
+    expect(onElegir).toHaveBeenCalledWith(combos[0]);
   });
 });

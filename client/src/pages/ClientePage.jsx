@@ -8,6 +8,9 @@ import MenuPlatos from '../components/MenuPlatos.jsx';
 import PersonalizarPlato from '../components/PersonalizarPlato.jsx';
 import PreTicket, { formVacio } from '../components/PreTicket.jsx';
 import CombosMenu from '../components/CombosMenu.jsx';
+import PersonalizarCombo from '../components/PersonalizarCombo.jsx';
+import { usePizzas } from '../cliente/usePizzas.js';
+import { completarPreparaciones } from '../cliente/pizza.js';
 import PromoCarrusel, { accionCarrusel } from '../components/PromoCarrusel.jsx';
 import DetalleItem from '../components/DetalleItem.jsx';
 import IconoWhatsApp from '../components/IconoWhatsApp.jsx';
@@ -17,7 +20,7 @@ import { conCantidad, pesos } from '../cliente/formato.js';
 import { faltaMinimo, textoMinimo } from '../cliente/domicilio.js';
 import { IconoMesa } from '../components/IconoMesa.jsx';
 import { estaAbierto, filasHorario } from '../cliente/horario.js';
-import { DESTINOS, agregarItem, itemDeCombo, subtotalLinea, cuerpoCotizar, cuerpoPedido, formDePedido, itemsDePedido, pideMesa, totalCarrito, validarPedido } from '../cliente/carrito.js';
+import { DESTINOS, agregarItem, subtotalLinea, cuerpoCotizar, cuerpoPedido, formDePedido, itemsDePedido, pideMesa, totalCarrito, validarPedido } from '../cliente/carrito.js';
 import { borrarEdicion, guardarTirilla, leerEdicion, leerTirilla, urlTirilla } from '../cliente/tirillaLocal.js';
 
 export default function ClientePage() {
@@ -93,6 +96,8 @@ function Cliente() {
   const [platos, setPlatos] = useState([]);
   const [combos, setCombos] = useState([]);
   const [elegido, setElegido] = useState(null);
+  const [comboElegido, setComboElegido] = useState(null);
+  const pizzas = usePizzas();
   const [edicion, setEdicion] = useState(leerEdicion);
   const [items, setItems] = useState(() => (edicion ? itemsDePedido(edicion.pedido) : []));
   const [form, setForm] = useState(() => (edicion ? formDePedido(edicion.pedido) : formVacio()));
@@ -123,6 +128,9 @@ function Cliente() {
   }, []);
 
   useEffect(() => { if (edicion) borrarEdicion(); }, []);
+
+  // Al editar un pedido con pizzas combinadas solo llega el nombre de la preparación: se le pone su id.
+  useEffect(() => { setItems(l => completarPreparaciones(l, pizzas.preparaciones)); }, [pizzas]);
 
   useEffect(() => {
     setCotizacion(null);
@@ -192,10 +200,10 @@ function Cliente() {
     }
   };
 
-  const agregarCombo = (combo, cantidad = 1) => { setItems(l => agregarItem(l, itemDeCombo(combo, cantidad))); toast('Combo agregado a tu pedido', 'exito'); };
+  const agregarCombo = item => { setItems(l => agregarItem(l, item)); setComboElegido(null); toast('Combo agregado a tu pedido', 'exito'); };
   const alCarrusel = item => {
     const a = accionCarrusel(item, { combos, platos });
-    if (a.tipo === 'combo') agregarCombo(a.combo);
+    if (a.tipo === 'combo') setComboElegido(a.combo);
     else if (a.tipo === 'plato') setElegido(a.plato);
     else document.getElementById('menu')?.scrollIntoView?.({ behavior: 'smooth' });
   };
@@ -210,13 +218,14 @@ function Cliente() {
       <Cartel />
       <MiPedido />
       <div className="cols">
-        <div id="menu"><CombosMenu combos={combos} onAgregar={agregarCombo} /><MenuPlatos platos={platos} onElegir={setElegido} /></div>
+        <div id="menu"><CombosMenu combos={combos} onElegir={setComboElegido} /><MenuPlatos platos={platos} onElegir={setElegido} /></div>
         <PreTicket items={items} onQuitar={i => setItems(l => l.filter((_, j) => j !== i))} form={f} onForm={setForm}
           pagos={pagos} mesas={c.mesas} onEnviar={enviar} enviando={enviando}
           domiciliosActivos={domiciliosActivos} pedidosActivos={pedidosActivos} domicilioMinimo={c.domicilioMinimo}
           puntos={puntos} cotizacion={cotizacion} />
       </div>
-      {elegido && <PersonalizarPlato plato={elegido} onCerrar={() => setElegido(null)}
+      {comboElegido && <PersonalizarCombo combo={comboElegido} onCerrar={() => setComboElegido(null)} onAgregar={agregarCombo} />}
+      {elegido && <PersonalizarPlato plato={elegido} pizzas={pizzas} onCerrar={() => setElegido(null)}
         onAgregar={it => { setItems(l => agregarItem(l, it)); setElegido(null); }} />}
       {confirmar && (
         <Modal>
@@ -226,7 +235,7 @@ function Cliente() {
             {items.map((it, i) => (
               <p className="r" key={i}>
                 <span>{it.emoji} <b>{conCantidad(it, it.nombre)}</b> ({it.variante})
-                  <DetalleItem componentes={it.componentes} sin={it.sin} extras={it.extrasNombres} salsas={it.salsas} salsasQuitadas={it.salsasQuitadas} nota={it.nota} /></span>
+                  <DetalleItem preparacion={it.preparacion} sabores={it.sabores} componentes={it.componentes} sin={it.sin} extras={it.extrasNombres} salsas={it.salsas} salsasQuitadas={it.salsasQuitadas} nota={it.nota} /></span>
                 <b>{pesos(subtotalLinea(it))}</b>
               </p>
             ))}

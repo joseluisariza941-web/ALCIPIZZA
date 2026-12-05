@@ -1,5 +1,5 @@
 // Enlace de WhatsApp con el texto del pedido (waLink original, adaptado al Pedido de la API).
-import { conCantidad, textoPagadoCon, fechaCorta, lineasCombo, pesos, subtotalItem } from './formato.js';
+import { conCantidad, textoPagadoCon, fechaCorta, textoComboDetalle, textoPizza, pesos, subtotalItem } from './formato.js';
 import { lineaSalsasQuitadas } from './menu.js';
 
 /**
@@ -15,7 +15,8 @@ export function waLink(o, cfg) {
     `${o.destino}${o.cliente ? ' · ' + o.cliente : ''}${o.telefono ? ' · Tel ' + o.telefono : ''}${o.direccion ? ' · ' + o.direccion : ''}`,
     '',
     ...o.items.map(c => `• ${conCantidad(c, c.nombre)} (${c.variante}) ${pesos(subtotalItem(c))}`
-      + (c.componentes?.length ? ' · lleva: ' + lineasCombo(c.componentes).join(', ') : '')
+      + (textoPizza(c) ? ' · ' + textoPizza(c) : '')
+    + (c.componentes?.length ? ' · lleva: ' + textoComboDetalle(c.componentes) : '')
       + (c.sin?.length ? ' · sin ' + c.sin.join(', ') : '')
       + (c.salsasQuitadas?.length ? ' · ' + lineaSalsasQuitadas(c.salsasQuitadas) : '')
       + (c.salsas?.length ? ' · salsas: ' + c.salsas.join(', ') : '')

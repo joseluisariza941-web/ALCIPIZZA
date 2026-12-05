@@ -1,6 +1,7 @@
 // Lógica pura del pedido de la mesera: carrito, validación y cuerpo para la API.
 import { celularValido, normalizarCelular, itemDeCombo, limitarCantidad, totalCarrito as totalLineas } from '../cliente/carrito.js';
 import { salsasQuitadas } from '../cliente/menu.js';
+import { partePizzaApi, parteComboApi } from '../cliente/pizza.js';
 
 /**
  * @typedef {{ id:number, nombre:string, precio:number }} Variante
@@ -18,7 +19,8 @@ export const esBebida = p => p.categoria === 'Bebidas';
 /**
  * Ítem del carrito a partir de lo elegido en el modal (como addM() original).
  * @param {Plato} plato
- * @param {{varianteId:number, extras:number[], sin:string[], salsas:string[], nota:string, cantidad?:number}} sel
+ * @param {{varianteId:number, extras:number[], sin:string[], salsas:string[], nota:string, cantidad?:number,
+ *   preparacion?:{id:number,nombre:string}|null, sabores?:{platoId:number,nombre:string}[]}} sel
  * @param {boolean} [todo] "Pedir con todo": no quita nada y lleva todas las salsas del plato
  * @returns {ItemCarrito}
  */
@@ -34,6 +36,7 @@ export function itemDesdeSeleccion(plato, sel, todo = false) {
     salsas: todo ? [...(plato.salsas || [])] : [...sel.salsas],
     salsasQuitadas: todo ? [] : salsasQuitadas(plato, sel.salsas),
     nota: (sel.nota || '').trim(), cantidad,
+    ...(sel.preparacion && sel.sabores?.length > 1 ? { preparacionId: sel.preparacion.id, preparacion: sel.preparacion.nombre, sabores: sel.sabores.map(({ platoId, nombre }) => ({ platoId, nombre })) } : {}),
   };
 }
 
@@ -74,7 +77,7 @@ export function cuerpoPedido(cart, d) {
     }
   }
   if ((d.celular || '').trim()) body.celular = normalizarCelular(d.celular);
-  body.items = cart.map(c => c.comboId ? { comboId: c.comboId, cantidad: limitarCantidad(c.cantidad ?? 1), nota: c.nota || '' } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras.map(e => e.id), salsas: c.salsas, sin: c.sin, nota: c.nota, cantidad: limitarCantidad(c.cantidad ?? 1) }));
+  body.items = cart.map(c => c.comboId ? { comboId: c.comboId, cantidad: limitarCantidad(c.cantidad ?? 1), nota: c.nota || '', ...parteComboApi(c) } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras.map(e => e.id), salsas: c.salsas, sin: c.sin, nota: c.nota, cantidad: limitarCantidad(c.cantidad ?? 1), ...partePizzaApi(c) }));
   return body;
 }
 
@@ -91,7 +94,8 @@ export function carritoDesdePedido(pedido, menu) {
     return {
       platoId: it.platoId, varianteId: v?.id ?? null, nombre: it.nombre, emoji: it.emoji, variante: it.variante,
       precio: v ? v.precio + extras.reduce((a, e) => a + e.precio, 0) : it.precioUnitario,
-      extras, sin: [...(it.sin || [])], salsas: [...(it.salsas || [])], salsasQuitadas: [...(it.salsasQuitadas || [])], nota: it.nota || '', cantidad: limitarCantidad(it.cantidad ?? 1),
+      extras, ...(it.preparacion && it.sabores?.length > 1 ? { preparacion: it.preparacion, sabores: it.sabores.map(({ platoId, nombre }) => ({ platoId, nombre })) } : {}),
+      sin: [...(it.sin || [])], salsas: [...(it.salsas || [])], salsasQuitadas: [...(it.salsasQuitadas || [])], nota: it.nota || '', cantidad: limitarCantidad(it.cantidad ?? 1),
     };
   });
 }

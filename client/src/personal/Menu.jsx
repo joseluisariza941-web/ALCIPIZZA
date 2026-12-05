@@ -7,6 +7,8 @@ import { pesos } from './formato.js';
 import { categoriasMenu } from '../cliente/menu.js';
 import Contador from '../components/Contador.jsx';
 import TarjetaTipoBebida from '../components/TarjetaTipoBebida.jsx';
+import PizzaOpciones, { usePizza } from '../components/PizzaOpciones.jsx';
+import { PIZZAS_VACIAS } from '../cliente/pizza.js';
 
 /** @typedef {import('./carrito.js').Plato} Plato */
 
@@ -50,8 +52,9 @@ const alternar = (lista, v) => lista.includes(v) ? lista.filter(x => x !== v) : 
  * Modal de personalización. Los extras del mismo grupo son excluyentes (xtog() original).
  * @param {{ plato:Plato, onAgregar:(item:import('./carrito.js').ItemCarrito)=>void, onCerrar:()=>void }} p
  */
-export function Personalizar({ plato: p, onAgregar, onCerrar }) {
+export function Personalizar({ plato: p, onAgregar, onCerrar, pizzas = PIZZAS_VACIAS }) {
   const b = esBebida(p);
+  const pz = usePizza(p, pizzas);
   const [varianteId, setVariante] = useState(p.variantes[0]?.id);
   const [extras, setExtras] = useState(/** @type {number[]} */ ([]));
   const [sin, setSin] = useState(/** @type {string[]} */ ([]));
@@ -64,7 +67,11 @@ export function Personalizar({ plato: p, onAgregar, onCerrar }) {
     const mismoGrupo = x.grupo ? p.extras.filter(e => e.grupo === x.grupo).map(e => e.id) : [];
     setExtras([...extras.filter(id => !mismoGrupo.includes(id)), x.id]);
   };
-  const agregar = todo => onAgregar(itemDesdeSeleccion(p, { varianteId, extras, sin, salsas, nota, cantidad }, todo));
+  const agregar = todo => onAgregar(itemDesdeSeleccion(p, {
+    varianteId, extras, sin: sin.filter(k => pz.ingredientes.includes(k)), salsas: pz.esPizza ? [] : salsas, nota, cantidad,
+    preparacion: pz.prep, sabores: pz.sabores,
+  }, todo));
+  const porciones = v => (pz.esPizza ? pizzas.tamanos.find(t => t.id === v.pizzaTamanoId)?.porciones : null);
 
   return (
     <Modal etiqueta={p.nombre}>
@@ -74,9 +81,10 @@ export function Personalizar({ plato: p, onAgregar, onCerrar }) {
         <label>{b ? 'Tamaño' : 'Tamaño / tipo'}</label>
         <div className="row">
           {p.variantes.map(v => (
-            <button key={v.id} className={'chip vr' + (v.id === varianteId ? ' on' : '')} onClick={() => setVariante(v.id)}>{v.nombre} · {pesos(v.precio)}</button>
+            <button key={v.id} className={'chip vr' + (v.id === varianteId ? ' on' : '')} onClick={() => setVariante(v.id)}>{v.nombre} · {pesos(v.precio)}{porciones(v) ? ` · ${porciones(v)} porciones` : ''}</button>
           ))}
         </div>
+        <PizzaOpciones pz={pz} pizzas={pizzas} plato={p} />
         {p.extras?.length ? <>
           <label>Extras <small>(con costo adicional)</small></label>
           <div className="row">
@@ -86,12 +94,12 @@ export function Personalizar({ plato: p, onAgregar, onCerrar }) {
           </div>
         </> : null}
         {!b && <>
-          <label>Toca lo que quieras quitar (no cuesta nada)</label>
+          <label>{pz.esPizza ? '¿Qué lleva?' : 'Toca lo que quieras quitar'} <small>(no cuesta nada)</small></label>
           <div className="row">
-            {p.ingredientes.map(k => <button key={k} className={'chip ig' + (sin.includes(k) ? ' off' : '')} onClick={() => setSin(alternar(sin, k))}>{k}</button>)}
+            {pz.ingredientes.map(k => <button key={k} className={'chip ig' + (sin.includes(k) ? ' off' : '')} onClick={() => setSin(alternar(sin, k))}>{k}</button>)}
           </div>
         </>}
-        {p.salsas?.length && !b ? <>
+        {p.salsas?.length && !b && !pz.esPizza ? <>
           <label>Salsas <small>(las de este plato ya vienen encendidas)</small></label>
           <div className="row">
             {p.salsas.map(k => <button key={k} className={'chip sa' + (salsas.includes(k) ? ' on' : '')} onClick={() => setSalsas(alternar(salsas, k))}>{k}</button>)}
@@ -100,8 +108,8 @@ export function Personalizar({ plato: p, onAgregar, onCerrar }) {
         <input placeholder="Nota (ej: bien asada)" style={{ marginTop: '.8rem' }} value={nota} onChange={e => setNota(e.target.value)} />
         <Contador valor={cantidad} onCambiar={setCantidad} />
         <div className="row" style={{ marginTop: '.8rem' }}>
-          <button className="btn" onClick={() => agregar(false)}>Agregar</button>
-          {!b && <button className="btn y" onClick={() => agregar(true)}>Pedir con todo</button>}
+          <button className="btn" disabled={!pz.completo} onClick={() => agregar(false)}>Agregar</button>
+          {!b && <button className="btn y" disabled={!pz.completo} onClick={() => agregar(true)}>Pedir con todo</button>}
           <button className="btn s" onClick={onCerrar}>Cerrar</button>
         </div>
       </div>

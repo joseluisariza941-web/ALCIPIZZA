@@ -4,6 +4,8 @@ import Medio from './Medio.jsx';
 import { useState } from 'react';
 import Modal from './Modal.jsx';
 import Contador from './Contador.jsx';
+import PizzaOpciones, { usePizza } from './PizzaOpciones.jsx';
+import { PIZZAS_VACIAS } from '../cliente/pizza.js';
 import { pesos } from '../cliente/formato.js';
 import { alternarExtra, crearItem, esBebida } from '../cliente/carrito.js';
 
@@ -11,8 +13,9 @@ import { alternarExtra, crearItem, esBebida } from '../cliente/carrito.js';
  * @param {{ plato: import('../cliente/carrito.js').Plato,
  *   onAgregar: (item: import('../cliente/carrito.js').ItemCarrito) => void, onCerrar: () => void }} p
  */
-export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar }) {
+export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar, pizzas = PIZZAS_VACIAS }) {
   const b = esBebida(p.categoria);
+  const pz = usePizza(p, pizzas);
   const [varianteId, setVariante] = useState(p.variantes[0]?.id);
   const [extras, setExtras] = useState(/** @type {number[]} */ ([]));
   const [sin, setSin] = useState(/** @type {string[]} */ ([]));
@@ -20,7 +23,11 @@ export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar }) {
   const [nota, setNota] = useState('');
   const [cantidad, setCantidad] = useState(1);
   const alterna = (lista, set, k) => set(lista.includes(k) ? lista.filter(x => x !== k) : [...lista, k]);
-  const agregar = conTodo => onAgregar(crearItem(p, { varianteId, extras, sin, salsas, nota, conTodo, cantidad }));
+  const agregar = conTodo => onAgregar(crearItem(p, {
+    varianteId, extras, sin: sin.filter(k => pz.ingredientes.includes(k)), salsas: pz.esPizza ? [] : salsas, nota, conTodo, cantidad,
+    preparacion: pz.prep, sabores: pz.sabores,
+  }));
+  const porciones = v => (pz.esPizza ? pizzas.tamanos.find(t => t.id === v.pizzaTamanoId)?.porciones : null);
 
   return (
     <Modal>
@@ -31,9 +38,10 @@ export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar }) {
         <div className="row">
           {p.variantes.map(v => (
             <button key={v.id} className={'chip vr' + (v.id === varianteId ? ' on' : '')} aria-pressed={v.id === varianteId}
-              onClick={() => setVariante(v.id)}>{v.nombre} · {v.precioPromo != null ? <><s>{pesos(v.precio)}</s> {pesos(v.precioPromo)}</> : pesos(v.precio)}</button>
+              onClick={() => setVariante(v.id)}>{v.nombre} · {v.precioPromo != null ? <><s>{pesos(v.precio)}</s> {pesos(v.precioPromo)}</> : pesos(v.precio)}{porciones(v) ? ` · ${porciones(v)} porciones` : ''}</button>
           ))}
         </div>
+        <PizzaOpciones pz={pz} pizzas={pizzas} plato={p} />
         {p.extras?.length > 0 && <>
           <label>Extras <small>(con costo adicional)</small></label>
           <div className="row">
@@ -44,15 +52,15 @@ export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar }) {
           </div>
         </>}
         {!b && <>
-          <label>Toca lo que quieras quitar (no cuesta nada)</label>
+          <label>{pz.esPizza ? '¿Qué lleva?' : 'Toca lo que quieras quitar'} <small>(no cuesta nada)</small></label>
           <div className="row">
-            {p.ingredientes.map(k => (
+            {pz.ingredientes.map(k => (
               <button key={k} className={'chip ig' + (sin.includes(k) ? ' off' : '')} aria-pressed={!sin.includes(k)}
                 onClick={() => alterna(sin, setSin, k)}>{k}</button>
             ))}
           </div>
         </>}
-        {!b && p.salsas?.length > 0 && <>
+        {!b && !pz.esPizza && p.salsas?.length > 0 && <>
           <label>Salsas <small>(las de este plato ya vienen encendidas)</small></label>
           <div className="row">
             {p.salsas.map(k => (
@@ -64,8 +72,8 @@ export default function PersonalizarPlato({ plato: p, onAgregar, onCerrar }) {
         <input id="nt" placeholder="Nota (ej: bien asada)" style={{ marginTop: '.8rem' }} value={nota} onChange={e => setNota(e.target.value)} />
         <Contador valor={cantidad} onCambiar={setCantidad} />
         <div className="row" style={{ marginTop: '.8rem' }}>
-          <button className="btn" onClick={() => agregar(false)}>Agregar</button>
-          {!b && <button className="btn y" onClick={() => agregar(true)}>Pedir con todo</button>}
+          <button className="btn" disabled={!pz.completo} onClick={() => agregar(false)}>Agregar</button>
+          {!b && <button className="btn y" disabled={!pz.completo} onClick={() => agregar(true)}>Pedir con todo</button>}
           <button className="btn s" onClick={onCerrar}>Cerrar</button>
         </div>
       </div>

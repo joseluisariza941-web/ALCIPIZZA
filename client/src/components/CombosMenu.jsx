@@ -1,12 +1,9 @@
-// Combos para pedir como un plato: lo usan el cliente (web) y la mesera.
-import { useState } from 'react';
+// Combos para pedir como un plato: lo usan el cliente (web) y la mesera. Al elegir uno se abre PersonalizarCombo.
 import Medio from './Medio.jsx';
-import Contador from './Contador.jsx';
 import { lineasCombo, pesos } from '../cliente/formato.js';
 
-/** @param {{ combos: any[], onAgregar: (combo:any, cantidad:number)=>void }} p */
-export default function CombosMenu({ combos, onAgregar }) {
-  const [cantidades, setCantidades] = useState(/** @type {Record<number, number>} */ ({}));
+/** @param {{ combos: any[], onElegir: (combo:any) => void }} p */
+export default function CombosMenu({ combos, onElegir }) {
   if (!combos?.length) return null;
   return (
     <section className="combos" aria-label="Combos">
@@ -23,8 +20,7 @@ export default function CombosMenu({ combos, onAgregar }) {
             </p>
             {c.ahorro > 0 && <span className="bd on">Ahorras {pesos(c.ahorro)}</span>}
             {c.fechaLimite && <p className="sm">Hasta el {c.fechaLimite}</p>}
-            <Contador valor={cantidades[c.id] || 1} onCambiar={n => setCantidades(s => ({ ...s, [c.id]: n }))} />
-            <button className="btn s" onClick={() => { onAgregar(c, cantidades[c.id] || 1); setCantidades(s => ({ ...s, [c.id]: 1 })); }}>Agregar combo</button>
+            <button className="btn s" onClick={() => onElegir(c)}>Personalizar combo</button>
           </div>
         ))}
       </div>
