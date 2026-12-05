@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validarPlato, platoAForm, platoABody, idsExtras, validarExtra, pillIngrediente, TAMANOS_PIZZA } from './platos.js';
+import { validarPlato, platoAForm, platoABody, idsExtras, validarExtra, pillIngrediente, esPizza } from './platos.js';
 import { insumos, platos } from './fixtures.js';
 
 const form = (o = {}) => ({
@@ -49,14 +49,20 @@ describe('validarPlato (saveP original)', () => {
   it('la salsa debe existir en Inventario', () => {
     expect(validarPlato(form({ salsas: ['Mostaza'] }), insumos)).toEqual({ error: 'La salsa "Mostaza" no existe en Inventario' });
   });
-  it('las bebidas usan 1 unidad del producto, sin salsas ni ingredientes obligatorios', () => {
-    const r = validarPlato(form({ categoria: 'bebidas', bebidaInsumo: 'Gaseosa' }), insumos);
-    expect(r.body.categoria).toBe('Bebidas');
-    expect(r.body.ingredientes).toEqual([{ insumoId: 4, cantidad: 1, unidad: 'und' }]);
-    expect(r.body.salsas).toEqual([]);
-    expect(validarPlato(form({ categoria: 'Bebidas', nombre: '' }), insumos))
-      .toEqual({ error: 'Completa nombre, categoría y al menos un tamaño con precio' });
-    expect(validarPlato(form({ categoria: 'Bebidas', bebidaInsumo: '' }), insumos).body.ingredientes).toEqual([]);
+  it('las bebidas ya no se crean desde Platos', () => {
+    expect(validarPlato(form({ categoria: 'bebidas' }), insumos)).toEqual({ error: 'Las bebidas se crean en la pestaña Bebidas' });
+    expect(validarPlato(form({ categoria: ' Bebidas ' }), insumos)).toEqual({ error: 'Las bebidas se crean en la pestaña Bebidas' });
+  });
+  it('en pizzas no manda variantes ni salsas y no exige tamaño con precio', () => {
+    const r = validarPlato(form({ categoria: 'Pizzas', nombre: 'Pizza Hawaiana', variantes: [], salsas: ['Ketchup'] }), insumos);
+    expect(r).toEqual({ body: {
+      nombre: 'Pizza Hawaiana', emoji: '🍔', categoria: 'Pizzas', imagenUrl: '',
+      ingredientes: [{ insumoId: 2, cantidad: 0.15, unidad: 'kg' }], extras: [4],
+    } });
+    expect(validarPlato(form({ categoria: 'Pizzas', ingredientes: [] }), insumos)).toEqual({ error: 'Completa nombre, categoría y un ingrediente' });
+  });
+  it('conserva activo para que editar no active una pizza inactiva', () => {
+    expect(validarPlato(form({ categoria: 'Pizzas', activo: false }), insumos).body.activo).toBe(false);
   });
 });
 
@@ -66,7 +72,7 @@ describe('conversión de platos', () => {
       nombre: 'Pizza', emoji: '🍕', categoria: 'Pizzas', imagenUrl: '',
       variantes: [{ id: 1, nombre: 'Pequeña', precio: '16000', multiplicador: '1' }],
       ingredientes: [{ insumo: 'Queso', cantidad: '100', unidad: 'g' }],
-      bebidaInsumo: '', extras: [4], salsas: ['Ketchup'],
+      bebidaInsumo: '', extras: [4], salsas: ['Ketchup'], activo: true,
     });
     expect(platoAForm(platos[1]).bebidaInsumo).toBe('Gaseosa');
   });
@@ -81,11 +87,18 @@ describe('conversión de platos', () => {
     expect(f.ingredientes).toEqual([{ insumo: 'Gaseosa', cantidad: '2', unidad: 'und' }]);
   });
   it('platoABody cambia solo los extras ofrecidos', () => {
-    expect(platoABody(platos[0], [])).toEqual({
-      nombre: 'Pizza', emoji: '🍕', categoria: 'Pizzas', imagenUrl: '',
+    expect(platoABody({ ...platos[0], categoria: 'Hamburguesas' }, [])).toEqual({
+      nombre: 'Pizza', emoji: '🍕', categoria: 'Hamburguesas', imagenUrl: '',
       variantes: [{ id: 1, nombre: 'Pequeña', precio: 16000, multiplicador: 1 }],
       ingredientes: [{ insumoId: 1, cantidad: 100, unidad: 'g' }], salsas: [3], extras: [],
     });
+  });
+  it('platoABody de una pizza no manda variantes ni salsas y respeta que esté inactiva', () => {
+    expect(platoABody(platos[0], [4])).toEqual({
+      nombre: 'Pizza', emoji: '🍕', categoria: 'Pizzas', imagenUrl: '',
+      ingredientes: [{ insumoId: 1, cantidad: 100, unidad: 'g' }], extras: [4],
+    });
+    expect(platoABody({ ...platos[0], activo: false }, []).activo).toBe(false);
   });
   it('idsExtras acepta objetos o ids', () => {
     expect(idsExtras({ extras: [{ id: 4 }, 5] })).toEqual([4, 5]);
@@ -115,8 +128,10 @@ describe('validarExtra (addX / xe originales)', () => {
   });
 });
 
-describe('Tamaños de pizza', () => {
-  it('Personal, Mediana y Familiar con su consumo respecto a la receta', () => {
-    expect(TAMANOS_PIZZA.map(t => [t.nombre, t.multiplicador])).toEqual([['Personal', '0.5'], ['Mediana', '1'], ['Familiar', '1.5']]);
+describe('esPizza', () => {
+  it('reconoce la categoría Pizzas sin importar mayúsculas ni espacios', () => {
+    expect(['Pizzas', 'pizza', ' PIZZAS '].every(esPizza)).toBe(true);
+    expect(esPizza('Hamburguesas')).toBe(false);
+    expect(esPizza(undefined)).toBe(false);
   });
 });
