@@ -91,19 +91,6 @@ describe('Comidas: platos y bebidas', () => {
     expect(md.getAllByPlaceholderText('Tamaño (ej: Mediana)')).toHaveLength(1);
   });
 
-  it('el botón de pizza arma Personal, Mediana y Familiar y conserva el precio ya escrito', async () => {
-    mockApi(base);
-    renderWith(<Comidas />);
-    await userEvent.click(await screen.findByRole('button', { name: '+ Nuevo plato' }));
-    const md = within(screen.getByRole('heading', { name: 'Nuevo plato' }).closest('.card'));
-    await userEvent.type(md.getByPlaceholderText('Tamaño (ej: Mediana)'), 'Mediana');
-    await userEvent.type(md.getByPlaceholderText('Precio'), '30000');
-    await userEvent.click(md.getByRole('button', { name: /Tamaños de pizza/ }));
-    expect(md.getAllByPlaceholderText('Tamaño (ej: Mediana)').map(i => i.value)).toEqual(['Personal', 'Mediana', 'Familiar']);
-    expect(md.getAllByPlaceholderText('Precio').map(i => i.value)).toEqual(['', '30000', '']);
-    expect(md.getAllByPlaceholderText('Consumo').map(i => i.value)).toEqual(['0.5', '1', '1.5']);
-  });
-
   it('muestra el error de validación y no envía', async () => {
     const f = mockApi(base);
     renderWith(<Comidas />);
@@ -113,18 +100,25 @@ describe('Comidas: platos y bebidas', () => {
     expect(llamada(f, 'POST', '/api/admin/platos')).toBeFalsy();
   });
 
-  it('para bebidas pide el producto del inventario en vez de ingredientes y salsas', async () => {
-    mockApi(base);
+  it('las bebidas ya no se pueden elegir en un plato nuevo', async () => {
+    const f = mockApi(base);
     renderWith(<Comidas />);
     await userEvent.click(await screen.findByRole('button', { name: '+ Nuevo plato' }));
-    await userEvent.type(screen.getByPlaceholderText('Categoría'), 'Bebidas');
-    expect(screen.getByLabelText(/Producto del inventario/)).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText('Insumo')).toBeNull();
-    expect(screen.queryByText(/Salsas que lleva/)).toBeNull();
+    expect(document.querySelector('#cl').textContent).not.toMatch(/Bebidas/);
+    const md = within(screen.getByRole('heading', { name: 'Nuevo plato' }).closest('.card'));
+    await userEvent.type(md.getByLabelText('Nombre'), 'Agua');
+    await userEvent.type(md.getByPlaceholderText('Categoría'), 'Bebidas');
+    await userEvent.type(md.getByPlaceholderText('Insumo'), 'Gaseosa');
+    await userEvent.type(md.getByPlaceholderText('Cantidad'), '1');
+    await userEvent.type(md.getByPlaceholderText('Tamaño (ej: Mediana)'), '1 L');
+    await userEvent.type(md.getByPlaceholderText('Precio'), '3000');
+    await userEvent.click(md.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Las bebidas se crean en la pestaña Bebidas')).toBeInTheDocument();
+    expect(llamada(f, 'POST', '/api/admin/platos')).toBeFalsy();
   });
 
   it('edita un plato existente con PUT', async () => {
-    const f = mockApi({ ...base, 'PUT /api/admin/platos/1': b => ({ id: 1, ...b }) });
+    const f = mockApi({ ...base, 'GET /api/admin/platos': [{ ...platos[0], categoria: 'Hamburguesas' }], 'PUT /api/admin/platos/1': b => ({ id: 1, ...b }) });
     renderWith(<Comidas />);
     const fila = (await screen.findByText('Pizza', { selector: 'b' })).closest('tr');
     await userEvent.click(within(fila).getByRole('button', { name: 'Editar' }));
@@ -136,6 +130,135 @@ describe('Comidas: platos y bebidas', () => {
     await userEvent.click(md.getByRole('button', { name: 'Guardar' }));
     expect(cuerpo(f, 'PUT', '/api/admin/platos/1')).toMatchObject({
       nombre: 'Pizza', variantes: [{ id: 1, nombre: 'Pequeña', precio: 17000, multiplicador: 1 }], salsas: [3], extras: [4],
+    });
+  });
+
+  describe('pizzas', () => {
+    const tamanos = [
+      { id: 1, nombre: 'Personal', precio: 18000, multiplicador: 0.5, porciones: 4, orden: 1, activo: true },
+      { id: 2, nombre: 'Mediana', precio: 30000, multiplicador: 1, porciones: 8, orden: 2, activo: true },
+      { id: 3, nombre: 'Gigante', precio: 50000, multiplicador: 2, porciones: 12, orden: 3, activo: false },
+    ];
+    const pizzaBase = { ...base, 'GET /api/pizza-tamanos': tamanos };
+
+    it('el formulario muestra los tamaños en solo lectura, sin salsas, y no envía variantes ni salsas', async () => {
+      const f = mockApi({ ...pizzaBase, 'PUT /api/admin/platos/1': b => ({ id: 1, ...b }) });
+      renderWith(<Comidas />);
+      const fila = (await screen.findByText('Pizza', { selector: 'b' })).closest('tr');
+      await userEvent.click(within(fila).getByRole('button', { name: 'Editar' }));
+      const md = within(screen.getByRole('heading', { name: 'Editar plato' }).closest('.card'));
+      await vi.waitFor(() => expect(md.getByText(/Personal \$18\.000 · 4 porciones · consumo ×0\.5/)).toBeInTheDocument());
+      expect(md.getByText(/Mediana \$30\.000 · 8 porciones · consumo ×1/)).toBeInTheDocument();
+      expect(md.queryByText(/Gigante/)).toBeNull();
+      expect(md.getByText('El precio lo define el tamaño; se edita en 🍕 Tamaños de pizza')).toBeInTheDocument();
+      expect(md.queryByPlaceholderText('Precio')).toBeNull();
+      expect(md.queryByRole('button', { name: '+ Tamaño' })).toBeNull();
+      expect(md.queryByText(/Salsas que lleva/)).toBeNull();
+      expect(md.getByText(/¿Qué lleva\?/)).toBeInTheDocument();
+      expect(md.getByRole('button', { name: '+ Ingrediente' })).toBeInTheDocument();
+      expect(md.getByLabelText('Foto del plato o bebida')).toBeInTheDocument();
+      await userEvent.click(md.getByRole('button', { name: 'Guardar' }));
+      const b = cuerpo(f, 'PUT', '/api/admin/platos/1');
+      expect(b).not.toHaveProperty('variantes');
+      expect(b).not.toHaveProperty('salsas');
+      expect(b).toMatchObject({ categoria: 'Pizzas', ingredientes: [{ insumoId: 1, cantidad: 100, unidad: 'g' }], extras: [4], activo: true });
+    });
+
+    it('una pizza inactiva se ve como Inactiva y se puede activar', async () => {
+      const f = mockApi({ ...pizzaBase, 'GET /api/admin/platos': [{ ...platos[0], activo: false }], 'PUT /api/admin/platos/1': b => ({ id: 1, ...b }) });
+      renderWith(<Comidas />);
+      const fila = (await screen.findByText('Pizza', { selector: 'b' })).closest('tr');
+      expect(within(fila).getByText('Inactiva')).toHaveClass('bd');
+      await userEvent.click(within(fila).getByRole('button', { name: 'Activar Pizza' }));
+      const b = cuerpo(f, 'PUT', '/api/admin/platos/1');
+      expect(b.activo).toBe(true);
+      expect(b).not.toHaveProperty('variantes');
+    });
+
+    it('un plato activo no ofrece el botón Activar', async () => {
+      mockApi(pizzaBase);
+      renderWith(<Comidas />);
+      await screen.findByText('Pizza', { selector: 'b' });
+      expect(screen.queryByRole('button', { name: /Activar/ })).toBeNull();
+    });
+
+    it('🍕 Tamaños de pizza: lista, crea, edita y borra', async () => {
+      const f = mockApi({ ...pizzaBase,
+        'POST /api/pizza-tamanos': b => ({ status: 201, body: { id: 9, ...b } }),
+        'PUT /api/pizza-tamanos/1': b => ({ id: 1, ...b }),
+        'DELETE /api/pizza-tamanos/3': { ok: true } });
+      renderWith(<Comidas />);
+      await userEvent.click(await screen.findByRole('button', { name: '🍕 Tamaños de pizza' }));
+      const d = within(await screen.findByRole('dialog', { name: 'Tamaños de pizza' }));
+      expect(await d.findByLabelText('Precio de Personal')).toHaveValue(18000);
+      expect(d.getByLabelText('Porciones de Mediana')).toHaveValue(8);
+      expect(d.getByLabelText('Consumo de Personal')).toHaveValue(0.5);
+      expect(d.getByLabelText('Activo Gigante')).not.toBeChecked();
+
+      await userEvent.clear(d.getByLabelText('Precio de Personal'));
+      await userEvent.type(d.getByLabelText('Precio de Personal'), '19000');
+      await userEvent.click(d.getByRole('button', { name: 'Guardar Personal' }));
+      expect(cuerpo(f, 'PUT', '/api/pizza-tamanos/1')).toEqual({ nombre: 'Personal', precio: 19000, multiplicador: 0.5, porciones: 4, orden: 1, activo: true });
+
+      await userEvent.type(d.getByLabelText('Nombre nuevo'), 'Familiar');
+      await userEvent.type(d.getByLabelText('Precio nuevo'), '45000');
+      await userEvent.type(d.getByLabelText('Porciones nuevo'), '10');
+      await userEvent.clear(d.getByLabelText('Consumo nuevo'));
+      await userEvent.type(d.getByLabelText('Consumo nuevo'), '1.5');
+      await userEvent.click(d.getByRole('button', { name: '+ Agregar' }));
+      expect(cuerpo(f, 'POST', '/api/pizza-tamanos')).toEqual({ nombre: 'Familiar', precio: 45000, multiplicador: 1.5, porciones: 10, orden: 0, activo: true });
+
+      await userEvent.click(d.getByRole('button', { name: 'Eliminar Gigante' }));
+      expect(llamada(f, 'DELETE', '/api/pizza-tamanos/3')).toBeTruthy();
+    });
+
+    it('muestra el mensaje del 409 TAMANO_EN_USO al desactivar o borrar', async () => {
+      const msg = 'No se puede: Pizza Hawaiana se quedaría sin tamaños';
+      mockApi({ ...pizzaBase,
+        'PUT /api/pizza-tamanos/2': { status: 409, body: { error: msg, code: 'TAMANO_EN_USO' } },
+        'DELETE /api/pizza-tamanos/1': { status: 409, body: { error: msg, code: 'TAMANO_EN_USO' } } });
+      renderWith(<Comidas />);
+      await userEvent.click(await screen.findByRole('button', { name: '🍕 Tamaños de pizza' }));
+      const d = within(await screen.findByRole('dialog', { name: 'Tamaños de pizza' }));
+      await userEvent.click(await d.findByLabelText('Activo Mediana'));
+      expect(await d.findByRole('alert')).toHaveTextContent(msg);
+      await userEvent.click(d.getByRole('button', { name: 'Eliminar Personal' }));
+      expect(d.getByRole('alert')).toHaveTextContent(msg);
+    });
+
+    it('valida el tamaño nuevo sin llamar a la API', async () => {
+      const f = mockApi(pizzaBase);
+      renderWith(<Comidas />);
+      await userEvent.click(await screen.findByRole('button', { name: '🍕 Tamaños de pizza' }));
+      const d = within(await screen.findByRole('dialog', { name: 'Tamaños de pizza' }));
+      await userEvent.click(d.getByRole('button', { name: '+ Agregar' }));
+      expect(await screen.findByText('Escribe el nombre del tamaño')).toBeInTheDocument();
+      expect(llamada(f, 'POST', '/api/pizza-tamanos')).toBeFalsy();
+    });
+
+    it('+ Combinaciones: lista, crea con 1 a 4 sabores, edita y borra', async () => {
+      const preps = [{ id: 1, nombre: 'Completa', sabores: 1, orden: 1, activo: true }, { id: 2, nombre: 'Mitad y mitad', sabores: 2, orden: 2, activo: false }];
+      const f = mockApi({ ...pizzaBase, 'GET /api/pizza-preparaciones': preps,
+        'POST /api/pizza-preparaciones': b => ({ status: 201, body: { id: 5, ...b } }),
+        'PUT /api/pizza-preparaciones/2': b => ({ id: 2, ...b }),
+        'DELETE /api/pizza-preparaciones/1': { ok: true } });
+      renderWith(<Comidas />);
+      await userEvent.click(await screen.findByRole('button', { name: '+ Combinaciones' }));
+      const d = within(await screen.findByRole('dialog', { name: 'Combinaciones de pizza' }));
+      expect(await d.findByLabelText('Sabores de Mitad y mitad')).toHaveValue('2');
+      expect(d.getByLabelText('Activo Mitad y mitad')).not.toBeChecked();
+      expect(within(d.getByLabelText('Sabores nuevo')).getAllByRole('option').map(o => o.textContent)).toEqual(['1', '2', '3', '4']);
+
+      await userEvent.click(d.getByLabelText('Activo Mitad y mitad'));
+      expect(cuerpo(f, 'PUT', '/api/pizza-preparaciones/2')).toEqual({ nombre: 'Mitad y mitad', sabores: 2, orden: 2, activo: true });
+
+      await userEvent.type(d.getByLabelText('Nombre nuevo'), 'Tres sabores');
+      await userEvent.selectOptions(d.getByLabelText('Sabores nuevo'), '3');
+      await userEvent.click(d.getByRole('button', { name: '+ Agregar' }));
+      expect(cuerpo(f, 'POST', '/api/pizza-preparaciones')).toEqual({ nombre: 'Tres sabores', sabores: 3, orden: 0, activo: true });
+
+      await userEvent.click(d.getByRole('button', { name: 'Eliminar Completa' }));
+      expect(llamada(f, 'DELETE', '/api/pizza-preparaciones/1')).toBeTruthy();
     });
   });
 
