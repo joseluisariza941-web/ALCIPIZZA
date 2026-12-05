@@ -22,7 +22,7 @@ test('bebida: inventario, ficha de venta, el cliente pide 2 Quatro 350 ml y el i
   await page.getByLabel('Costo total COP').fill('15000');
   await page.getByRole('button', { name: 'Guardar en inventario' }).click();
   await expect(page.getByText('Producto creado y guardado')).toBeVisible();
-  const fila = page.locator('tr', { has: page.getByText(producto, { exact: true }) });
+  const fila = page.locator('tr', { has: page.getByLabel(`Cantidad de ${producto}`) });
   await expect(fila).toContainText('Quatro');
   await expect(fila).toContainText('350 ml');
   await expect(fila.getByLabel(`Cantidad de ${producto}`)).toHaveValue('10');
