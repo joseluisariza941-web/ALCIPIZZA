@@ -11,13 +11,13 @@ test('el cliente arma un pedido, lo confirma y ve su tirilla con el precio del s
 
   // Pizza mediana + un extra
   await page.getByRole('button', { name: 'Elegir y personalizar' }).first().click();
-  await page.getByRole('button', { name: /^Mediana · \$28\.000/ }).click();
+  await page.getByRole('button', { name: /^Mediana · \$37\.000/ }).click();
   await page.getByPlaceholder('Nota (ej: bien asada)').fill('bien asada');
   await page.getByRole('button', { name: 'Agregar', exact: true }).click();
 
   const ticket = page.locator('aside.tk');
   await expect(ticket).toContainText('Pizza');
-  await expect(ticket).toContainText('$28.000');
+  await expect(ticket).toContainText('$37.000');
 
   await ticket.getByLabel('Destino').selectOption('Recoger en local');
   await ticket.getByLabel('Nombre').fill('Laura E2E');
@@ -29,7 +29,7 @@ test('el cliente arma un pedido, lo confirma y ve su tirilla con el precio del s
 
   await expect(page).toHaveURL(/\/tirilla\/\d+\?token=/);
   await expect(page.getByText('Laura E2E').first()).toBeVisible();
-  await expect(page.getByText('$28.000').first()).toBeVisible();
+  await expect(page.getByText('$37.000').first()).toBeVisible();
 });
 
 test('sin sesión, /cocina lleva al acceso del personal; una clave errada no deja entrar', async ({ page }) => {

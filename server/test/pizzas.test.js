@@ -320,6 +320,12 @@ describe('Combos personalizables (B8)', () => {
     const ped = (await send(ana, 'post', '/api/pedidos', { destino: 'Mesa 1', items: [{ comboId: combo.id, cantidad: 2, nota: 'para llevar', componentes: [comp({ sin: ['Queso'], salsas: ['Ketchup'], nota: 'bien asada' })] }] }).expect(201)).body.pedido;
     expect(ped.total).toBe(50000);
     expect(ped.items[0].componentes[0]).toMatchObject({ nombre: 'Hamburguesa', cantidad: 2, sin: ['Queso'], salsas: ['Ketchup'], nota: 'bien asada' });
+    // salsasQuitadas: las que ofrece el plato menos las elegidas (para "Sin Salsa BBQ." bajo cada plato del combo)
+    const ofrecidas = (await request(app).get('/api/public/combos').expect(200)).body.find(x => x.id === combo.id).componentes[0].salsas;
+    expect(ofrecidas.length).toBeGreaterThan(1);
+    expect(ped.items[0].componentes[0].salsasQuitadas).toEqual(ofrecidas.filter(s => s !== 'Ketchup').sort());
+    const leido = (await send(ana, 'get', `/api/pedidos?desde=2000-01-01T00:00:00Z`).expect(200)).body.find(x => x.id === ped.id);
+    expect(leido.items[0].componentes[0].salsasQuitadas).toEqual(ped.items[0].componentes[0].salsasQuitadas);
     await send(admin, 'patch', `/api/pedidos/${ped.id}/estado`, { estado: 'preparando' }).expect(200);
     expect(await stock('Queso')).toBe(1000); // quitado
     expect(await stock('Carne')).toBeCloseTo(1000 - 480 / 453.592, 2); // 120 g × 2 componentes × 2 combos (el insumo está en lb)

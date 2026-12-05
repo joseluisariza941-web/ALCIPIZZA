@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import Shell from '../components/Shell.jsx';
 import { lineasComboDetalle, textoPizza } from '../cliente/formato.js';
+import { lineaSalsasQuitadas } from '../cliente/menu.js';
 import { usePedidos } from '../cocina/usePedidos.js';
 import { exito, toastError } from '../cocina/toast.js';
 import { hora } from '../cocina/util.js';
@@ -12,11 +13,12 @@ const PASO = { nuevo: ['preparando', 'Preparar'], preparando: ['listo', 'Finaliz
 function Item({ c }) {
   return (
     <p>
-      1× {c.emoji} {c.nombre}{c.variante ? ` (${c.variante})` : ''}
+      {c.cantidad ?? 1}× {c.emoji} {c.nombre}{c.variante ? ` (${c.variante})` : ''}
       {textoPizza(c) && <><br /><small>{textoPizza(c)}</small></>}
       {lineasComboDetalle(c.componentes).map((l, i) => <span key={i}><br /><small>{l.texto}</small>{l.detalles.map(d => <span key={d}><br /><small>↳ {d}</small></span>)}</span>)}
       {c.sin?.length > 0 && <><br /><small>SIN {c.sin.join(', ')}</small></>}
       {c.extras?.length > 0 && <><br /><small>+ {c.extras.map(e => e.nombre).join(', ')}</small></>}
+      {c.salsasQuitadas?.length > 0 && <><br /><small>{lineaSalsasQuitadas(c.salsasQuitadas)}</small></>}
       {c.salsas?.length > 0 && <><br /><small>SALSAS: {c.salsas.join(', ')}</small></>}
       {c.nota && <><br /><small>“{c.nota}”</small></>}
     </p>

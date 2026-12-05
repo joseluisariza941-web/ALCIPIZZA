@@ -1,6 +1,6 @@
 // @ts-check
 // Flujos de la v3 en el navegador: editar/cancelar desde la tirilla, domicilios, promociones, puntos,
-// eliminar y restaurar, reiniciar reportes y QR de pago. Cada prueba crea sus propios platos y pedidos
+// eliminar, reiniciar reportes y QR de pago. Cada prueba crea sus propios platos y pedidos
 // (nombres únicos) y deja los ajustes como estaban.
 import { expect, test } from '@playwright/test';
 import { USUARIOS } from './ayuda.js';
@@ -287,7 +287,7 @@ test.describe('v3', () => {
     }
   });
 
-  test('5. eliminar un plato lo saca del menú del cliente; en "Ver eliminados" se restaura y vuelve', async ({ page, context }) => {
+  test('5. eliminar un plato lo borra de verdad: sale del menú del cliente y no hay "Ver eliminados"', async ({ page, context }) => {
     const s = unico();
     const a = await crearPlato(cocina, `Plato E ${s}`, 11000);
     rastro.platos.push(a.id);
@@ -307,19 +307,13 @@ test.describe('v3', () => {
     await expect(cliente.getByRole('heading', { name: 'Pizza', exact: true })).toBeVisible();
     await expect(tarjetaPlato(cliente, a.nombre)).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Ver eliminados' }).click();
-    const eliminada = page.getByRole('row').filter({ has: page.getByText(a.nombre, { exact: true }) });
-    await expect(eliminada).toBeVisible();
-    await eliminada.getByRole('button', { name: 'Restaurar' }).click();
-    // Sale de "Ver eliminados" y vuelve a la tabla principal de Comidas.
-    await expect(eliminada.getByRole('button', { name: 'Restaurar' })).toHaveCount(0);
-    await expect(eliminada.getByRole('button', { name: 'Eliminar' })).toBeVisible();
-
-    await cliente.reload();
-    await expect(tarjetaPlato(cliente, a.nombre)).toBeVisible();
+    // Borrado real: no hay forma de verlo ni de restaurarlo
+    await expect(page.getByRole('button', { name: /Ver eliminados|Restaurar/ })).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText(a.nombre, { exact: true })).toHaveCount(0);
   });
 
-  test('6. reiniciar reportes archiva lo cerrado, deja lo en curso y el histórico sigue disponible', async ({ page, playwright, baseURL }) => {
+  test('6. reiniciar reportes borra lo cerrado y sus facturas y deja lo en curso', async ({ page, playwright, baseURL }) => {
     test.setTimeout(240_000);
     const s = unico();
     const cerrado = await crearPlato(cocina, `Plato Z ${s}`, 12345);
@@ -349,7 +343,7 @@ test.describe('v3', () => {
     await page.getByRole('button', { name: 'Reiniciar reportes' }).click();
     const aviso = page.getByRole('dialog', { name: 'Reiniciar reportes' });
     await expect(aviso).toContainText('BORRAR');
-    await expect(aviso).toContainText('No se pierde nada');
+    await expect(aviso).toContainText('No se puede deshacer');
     const confirmar = aviso.getByRole('button', { name: 'Reiniciar reportes' });
     await expect(confirmar).toBeDisabled();
     await aviso.getByLabel('Escribe BORRAR para confirmar').fill('borrar');
@@ -364,29 +358,17 @@ test.describe('v3', () => {
     await pestana(page, 'Pedidos');
     await expect(tarjetaCocina(page, o.id)).toContainText(abierto.nombre);
 
-    // El reporte del periodo ya no cuenta lo cerrado; con "Todo el histórico" vuelve
+    // El reporte ya no cuenta lo cerrado y no existe "Archivados" ni histórico
     await pestana(page, 'Reporte');
     await expect(celdaPlato(abierto.nombre)).toBeVisible();
     await expect(celdaPlato(cerrado.nombre)).toHaveCount(0);
-    await page.getByLabel('Archivados').selectOption({ label: 'Todo el histórico' });
-    await expect(celdaPlato(cerrado.nombre)).toBeVisible();
-    await expect(celdaPlato(abierto.nombre)).toBeVisible();
-    await page.getByLabel('Archivados').selectOption({ label: 'Solo archivado' });
-    await expect(celdaPlato(cerrado.nombre)).toBeVisible();
-    await expect(celdaPlato(abierto.nombre)).toHaveCount(0);
+    await expect(page.getByLabel('Archivados')).toHaveCount(0);
 
-    // Las facturas siguen viendo lo archivado con su filtro
+    // La factura se borró con el pedido
     await page.getByRole('button', { name: 'Facturas', exact: true }).click();
     await page.getByLabel('Buscar factura').fill(`Cerrado ${s}`);
-    const factura = page.getByRole('row').filter({ hasText: `#${c.id}` });
-    await expect(factura).toHaveCount(1); // "Solo archivado"
-    await page.getByLabel('Archivados').selectOption({ label: 'Periodo actual' });
     await expect(page.getByText('Sin facturas')).toBeVisible();
-    await page.getByLabel('Archivados').selectOption({ label: 'Todo el histórico' });
-    await expect(factura).toHaveCount(1);
-    await factura.getByRole('button', { name: 'Ver factura' }).click();
-    await expect(page.getByText(`PEDIDO #${c.id}`)).toBeVisible();
-    await expect(page.getByText(cerrado.nombre).last()).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: `#${c.id}` })).toHaveCount(0);
     await cliente.ctx.dispose();
   });
 

@@ -46,6 +46,8 @@ describe('Rol ayudante', () => {
     expect(p).toMatchObject({ id: nuevo.id, estado: 'nuevo', destino: 'Mesa 2' });
     for (const campo of ['total', 'subtotal', 'telefono', 'direccion', 'metodoPago', 'celular', 'pagoEstado', 'token']) expect(p).not.toHaveProperty(campo);
     expect(p.items[0]).toHaveProperty('nombre');
+    expect(p.items[0]).toHaveProperty('cantidad');
+    expect(p.items[0]).toHaveProperty('salsasQuitadas');
     for (const campo of ['precioUnitario', 'precio', 'subtotal']) expect(p.items[0]).not.toHaveProperty(campo);
   });
 

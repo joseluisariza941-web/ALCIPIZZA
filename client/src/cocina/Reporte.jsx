@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Medio from '../components/Medio.jsx';
 import { useCarga } from './hooks.js';
 import { fd, money, rangoSemana } from './util.js';
+import { textoPagadoCon } from '../cliente/formato.js';
 import { diasDelRango, estrellas, filtrarVentas, kpis, qsReporte } from './reporte.js';
 import { HistorialCompras } from './Inventario.jsx';
 import Facturas from './Facturas.jsx';
@@ -41,7 +42,7 @@ function HistorialVentas({ pedidos }) {
           {l.length ? l.map(o => (
             <tr key={o.id}>
               <td>#{o.id}</td><td>{fd(o.creadoEn)}</td><td>{o.origen === 'web' ? 'Compra web' : 'Mesera ' + (o.mesera?.nombre || '')}</td>
-              <td>{o.destino}</td><td>{o.metodoPago?.nombre || '—'}</td><td>{money(o.total)}</td><td>{o.pagoEstado === 'pagado' ? '✅' : '⏳'}</td>
+              <td>{o.destino}</td><td>{(o.pagoEstado === 'pagado' ? textoPagadoCon(o) : o.metodoPago?.nombre) || '—'}</td><td>{money(o.total)}</td><td>{o.pagoEstado === 'pagado' ? '✅' : '⏳'}</td>
             </tr>
           )) : <tr><td colSpan={7}>Sin ventas</td></tr>}
         </tbody>

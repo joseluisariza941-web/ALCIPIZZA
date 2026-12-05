@@ -1,5 +1,5 @@
 // Lógica pura del panel de cocina (portada de app.js original).
-import { lineasCombo } from '../cliente/formato.js';
+import { conCantidad, subtotalItem, textoComboDetalle, textoPagadoCon, textoPizza } from '../cliente/formato.js';
 import { lineaSalsasQuitadas } from '../cliente/menu.js';
 
 /** @param {number} n @returns {string} Pesos como en el original: $28.000 */
@@ -44,17 +44,15 @@ export function waLink(o, cfg) {
     fd(o.creadoEn),
     `${o.destino}${o.cliente ? ' · ' + o.cliente : ''}${o.telefono ? ' · Tel ' + o.telefono : ''}${o.direccion ? ' · ' + o.direccion : ''}`,
     '',
-    ...o.items.map(c => `• ${c.nombre} (${c.variante}) ${money(itemTotal(c))}${c.componentes?.length ? ' · lleva: ' + lineasCombo(c.componentes).join(', ') : ''}${c.sin?.length ? ' · sin ' + c.sin.join(', ') : ''}${c.salsasQuitadas?.length ? ' · ' + lineaSalsasQuitadas(c.salsasQuitadas) : ''}${c.salsas?.length ? ' · salsas: ' + c.salsas.join(', ') : ''}${c.extras?.length ? ' · + ' + c.extras.map(e => e.nombre).join(', ') : ''}${c.nota ? ' · "' + c.nota + '"' : ''}`),
+    ...o.items.map(c => `• ${conCantidad(c, c.nombre)} (${c.variante}) ${money(subtotalItem(c))}${textoPizza(c) ? ' · ' + textoPizza(c) : ''}${c.componentes?.length ? ' · lleva: ' + textoComboDetalle(c.componentes) : ''}${c.sin?.length ? ' · sin ' + c.sin.join(', ') : ''}${c.salsasQuitadas?.length ? ' · ' + lineaSalsasQuitadas(c.salsasQuitadas) : ''}${c.salsas?.length ? ' · salsas: ' + c.salsas.join(', ') : ''}${c.extras?.length ? ' · + ' + c.extras.map(e => e.nombre).join(', ') : ''}${c.nota ? ' · "' + c.nota + '"' : ''}`),
     '',
     `*TOTAL ${money(o.total)}*`,
-    o.pagoEstado === 'pagado' ? 'Pagado con ' + mp : 'Pago pendiente' + (mp ? ' (' + mp + ')' : ''),
+    o.pagoEstado === 'pagado' ? 'Pagado con ' + textoPagadoCon(o) : 'Pago pendiente' + (mp ? ' (' + mp + ')' : ''),
     o.mesera ? 'Mesera: ' + o.mesera.nombre : 'Compra web',
   ];
   return `https://wa.me/57${cfg.tel}?text=${encodeURIComponent(t.join('\n'))}`;
 }
 
-/** Precio del ítem: unitario (ya incluye extras según la API). */
-const itemTotal = c => c.precioUnitario;
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** Últimos 7 días (hoy incluido) como fechas AAAA-MM-DD. */

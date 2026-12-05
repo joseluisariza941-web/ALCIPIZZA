@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { entrar, USUARIOS } from './ayuda.js';
 
 test('la mesera toma un pedido para la Mesa 1, cocina lo termina y ella lo cobra', async ({ page, browser }) => {
+  test.setTimeout(90_000); // dos sesiones y varias pantallas: con 30 s quedaba al límite
   await entrar(page, USUARIOS.ana);
   await expect(page).toHaveURL(/\/mesera/);
 

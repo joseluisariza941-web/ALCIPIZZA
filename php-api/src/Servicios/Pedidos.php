@@ -472,20 +472,23 @@ final class Pedidos
         $comboSin = $comboSalsas = [];
         $ofrecidas = [];
         if ($items) {
-            // salsas que ofrece hoy cada plato: las quitadas del ítem son estas menos las elegidas
-            $platoIds = array_values(array_unique(array_map(fn($x) => (int) $x['plato_id'], array_filter($items, fn($x) => $x['plato_id'] !== null))));
+            $iid = array_map(fn($x) => (int) $x['id'], $items);
+            $in = Db::marcas($iid);
+            $combo = Db::todos("SELECT * FROM pedido_item_combo WHERE item_id IN ($in) ORDER BY id", $iid);
+            // salsas que ofrece hoy cada plato (también los de un combo): las quitadas son estas menos las elegidas
+            $platoIds = array_values(array_unique(array_map(
+                fn($x) => (int) $x['plato_id'],
+                array_filter([...$items, ...$combo], fn($x) => $x['plato_id'] !== null)
+            )));
             if ($platoIds) {
                 foreach (Db::todos('SELECT ps.plato_id, i.nombre FROM plato_salsas ps JOIN insumos i ON i.id = ps.insumo_id
                     WHERE ps.plato_id IN (' . Db::marcas($platoIds) . ') ORDER BY i.nombre', $platoIds) as $o) {
                     $ofrecidas[(int) $o['plato_id']][] = $o['nombre'];
                 }
             }
-            $iid = array_map(fn($x) => (int) $x['id'], $items);
-            $in = Db::marcas($iid);
             $extras = Db::todos("SELECT * FROM pedido_item_extras WHERE item_id IN ($in) ORDER BY id", $iid);
             $salsas = Db::todos("SELECT * FROM pedido_item_salsas WHERE item_id IN ($in)", $iid);
             $sin = Db::todos("SELECT * FROM pedido_item_sin WHERE item_id IN ($in)", $iid);
-            $combo = Db::todos("SELECT * FROM pedido_item_combo WHERE item_id IN ($in) ORDER BY id", $iid);
             $sabores = Db::todos("SELECT * FROM pedido_item_sabores WHERE item_id IN ($in) ORDER BY id", $iid);
             if ($combo) {
                 $cid = array_map(fn($x) => (int) $x['id'], $combo);
@@ -539,7 +542,9 @@ final class Pedidos
                 'componentes' => array_map(fn($c) => [
                     'platoId' => self::intOrNull($c['plato_id']), 'varianteId' => self::intOrNull($c['variante_id']),
                     'nombre' => $c['nombre'], 'variante' => $c['variante'], 'cantidad' => (int) $c['cantidad'],
-                    'sin' => $comboSin[(int) $c['id']] ?? [], 'salsas' => $comboSalsas[(int) $c['id']] ?? [], 'nota' => $c['nota'] ?? '',
+                    'sin' => $comboSin[(int) $c['id']] ?? [], 'salsas' => $comboSalsas[(int) $c['id']] ?? [],
+                    'salsasQuitadas' => array_values(array_diff($ofrecidas[(int) $c['plato_id']] ?? [], $comboSalsas[(int) $c['id']] ?? [])),
+                    'nota' => $c['nota'] ?? '',
                 ], $combo[$id] ?? []),
             ] : []);
         }
@@ -578,7 +583,7 @@ final class Pedidos
      */
     public static function paraAyudante(array $p): array
     {
-        $item = fn(array $i) => array_intersect_key($i, array_flip(['id', 'platoId', 'nombre', 'emoji', 'variante', 'nota', 'salsas', 'sin', 'comboId', 'componentes', 'preparacion', 'sabores']))
+        $item = fn(array $i) => array_intersect_key($i, array_flip(['id', 'platoId', 'nombre', 'emoji', 'variante', 'cantidad', 'nota', 'salsas', 'salsasQuitadas', 'sin', 'comboId', 'componentes', 'preparacion', 'sabores']))
             + ['extras' => array_map(fn($e) => ['nombre' => $e['nombre']], $i['extras'])];
         return array_intersect_key($p, array_flip(['id', 'creadoEn', 'origen', 'mesera', 'destino', 'cliente', 'editadoEn', 'canceladoPorCliente', 'estado']))
             + ['items' => array_map($item, $p['items'])];

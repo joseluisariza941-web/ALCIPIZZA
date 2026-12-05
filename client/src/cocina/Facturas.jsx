@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Recibo from '../components/Recibo.jsx';
 import { useCarga } from './hooks.js';
 import { fd, money } from './util.js';
+import { textoPagadoCon } from '../cliente/formato.js';
 import { qsFacturas } from './reporte.js';
 import { porCobrar } from './cobro.js';
 import CobroFactura from './CobroFactura.jsx';
@@ -34,7 +35,7 @@ export default function Facturas() {
           {d.facturas.length ? d.facturas.map(o => (
             <tr key={o.id}>
               <td>#{o.id}</td><td>{fd(o.creadoEn)}</td><td>{o.cliente || o.destino}</td><td>{o.telefono || '—'}</td>
-              <td>{o.estado === 'cancelado' ? 'Cancelado' : o.pagoEstado === 'pagado' ? '✅ ' + (o.metodoPago?.nombre || 'Pagado') : '⏳ Pendiente'}</td>
+              <td>{o.estado === 'cancelado' ? 'Cancelado' : o.pagoEstado === 'pagado' ? '✅ ' + (textoPagadoCon(o) || 'Pagado') : '⏳ Pendiente'}</td>
               <td>{money(o.total)}</td>
               <td>
                 <button className="btn s y" onClick={() => setAbierta(o)}>Ver factura</button>

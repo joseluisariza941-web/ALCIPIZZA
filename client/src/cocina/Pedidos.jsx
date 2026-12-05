@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { usePublicConfig } from '../components/ConfigContext.jsx';
-import { lineasCombo } from '../cliente/formato.js';
+import { lineasComboDetalle, textoPagadoCon, textoPizza } from '../cliente/formato.js';
 import { lineaSalsasQuitadas } from '../cliente/menu.js';
 import { botonEstado, hora, money, siguienteEstado, waLink } from './util.js';
 import { exito, toastError } from './toast.js';
@@ -12,15 +12,16 @@ import { DestinoMesa } from '../components/IconoMesa.jsx';
 
 /** Estado de pago (pgb original). */
 const Pago = ({ o }) => (o.pagoEstado === 'pagado'
-  ? <span className="bd">✅ Pagado · {o.metodoPago?.nombre || ''}</span>
+  ? <span className="bd">✅ Pagado · {textoPagadoCon(o)}</span>
   : <span className="bd">⏳ Cobro pendiente</span>);
 
 /** Ítem del pedido con sin, extras, salsas y nota. */
 function Item({ c }) {
   return (
     <p>
-      1× {c.emoji} {c.nombre} ({c.variante})
-      {lineasCombo(c.componentes).map(l => <span key={l}><br /><small>{l}</small></span>)}
+      {c.cantidad ?? 1}× {c.emoji} {c.nombre} ({c.variante})
+      {textoPizza(c) && <><br /><small>{textoPizza(c)}</small></>}
+      {lineasComboDetalle(c.componentes).map((l, i) => <span key={i}><br /><small>{l.texto}</small>{l.detalles.map(d => <span key={d}><br /><small className="dcomp">↳ {d}</small></span>)}</span>)}
       {c.sin?.length > 0 && <><br /><small>SIN {c.sin.join(', ')}</small></>}
       {c.extras?.length > 0 && <><br /><small>+ {c.extras.map(e => e.nombre).join(', ')}</small></>}
       {c.salsasQuitadas?.length > 0 && <><br /><small>{lineaSalsasQuitadas(c.salsasQuitadas)}</small></>}

@@ -171,3 +171,18 @@ export async function guardarAjustes(page) {
 /** PNG de 1x1 píxel para subir como QR. */
 export const PNG_PEQUENO = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+/**
+ * Con el carrito ya armado: llena el pre-ticket, envía y confirma. Termina en la tirilla y devuelve `{ id, token }`.
+ * @param {import('@playwright/test').Page} page @param {string} nombre
+ */
+export async function enviarPedidoCliente(page, nombre) {
+  const ticket = page.locator('aside.tk');
+  await ticket.getByLabel('Destino').selectOption('Recoger en local');
+  await ticket.getByLabel('Nombre').fill(nombre);
+  if (await ticket.getByLabel('Teléfono').count()) await ticket.getByLabel('Teléfono').fill('3001234567');
+  await expect(ticket.getByLabel('¿Cómo pagarás?').locator('option', { hasText: 'Efectivo' })).toHaveCount(1);
+  await ticket.getByRole('button', { name: 'Enviar pedido' }).click();
+  await page.getByRole('button', { name: '✅ Confirmar y enviar' }).click();
+  return esperarTirilla(page);
+}

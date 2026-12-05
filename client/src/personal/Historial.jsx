@@ -24,7 +24,7 @@ export function PedidoCard({ o, onCobrar, onEditar, onEntregado, onTirilla }) {
       <EtiquetasPedido o={o} />
       <div className="row" style={{ marginTop: '.7rem' }}>
         {o.pagoEstado === 'pagado'
-          ? <span className="bd">Pagado ✓ {mp}</span>
+          ? <span className="bd">Pagado ✓ {textoPagadoCon(o)}</span>
           : o.estado === 'listo' || o.estado === 'entregado'
             ? <button className="btn s" onClick={() => onCobrar(o)}>Confirmar pago</button>
             : web ? <span className="bd">En cocina…</span> : <span className="bd">En deuda</span>}
