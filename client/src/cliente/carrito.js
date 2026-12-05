@@ -1,5 +1,6 @@
 // Lógica pura del carrito y del cuerpo de POST /api/pedidos (sin precios: el servidor los recalcula).
 import { salsasQuitadas } from './menu.js';
+import { partePizzaApi, parteComboApi } from './pizza.js';
 
 /**
  * @typedef {{ id:number, nombre:string, precio:number }} Variante
@@ -25,10 +26,11 @@ export const esBebida = c => /^bebidas?$/i.test(String(c || '').trim());
 /**
  * Crea un ítem del carrito a partir de lo elegido en el modal (addM original).
  * @param {Plato} plato
- * @param {{ varianteId?:number, extras?:number[], sin?:string[], salsas?:string[], nota?:string, conTodo?:boolean }} sel
+ * @param {{ varianteId?:number, extras?:number[], sin?:string[], salsas?:string[], nota?:string, conTodo?:boolean, cantidad?:number,
+ *   preparacion?:{id:number,nombre:string}|null, sabores?:{platoId:number,nombre:string}[] }} sel
  * @returns {ItemCarrito}
  */
-export function crearItem(plato, { varianteId, extras = [], sin = [], salsas = [], nota = '', conTodo = false, cantidad = 1 }) {
+export function crearItem(plato, { varianteId, extras = [], sin = [], salsas = [], nota = '', conTodo = false, cantidad = 1, preparacion = null, sabores = [] }) {
   const v = plato.variantes.find(x => x.id === varianteId) || plato.variantes[0];
   const xs = extras.map(id => (plato.extras || []).find(e => e.id === id)).filter(Boolean);
   return {
@@ -36,6 +38,8 @@ export function crearItem(plato, { varianteId, extras = [], sin = [], salsas = [
     salsas: conTodo ? [...(plato.salsas || [])] : salsas, salsasQuitadas: conTodo ? [] : salsasQuitadas(plato, salsas), sin: conTodo ? [] : sin, nota,
     emoji: plato.emoji, nombre: plato.nombre, variante: v.nombre, extrasNombres: xs.map(e => e.nombre),
     precio: v.precio + xs.reduce((a, e) => a + e.precio, 0), cantidad: limitarCantidad(cantidad),
+    // Pizza combinada: preparación (de más de un sabor) y los tipos elegidos.
+    ...(preparacion && sabores.length > 1 ? { preparacionId: preparacion.id, preparacion: preparacion.nombre, sabores: sabores.map(({ platoId, nombre }) => ({ platoId, nombre })) } : {}),
   };
 }
 
@@ -52,11 +56,16 @@ export function alternarExtra(sel, id, extras) {
 
 /**
  * Ítem del carrito para un combo: precio y componentes vienen del servidor, que los vuelve a validar al pedir.
+ * Cada componente lleva su personalización (`sin`, `salsas`, `nota`); sin ella lleva todas sus salsas.
  * @param {{id:number, nombre:string, precio:number, componentes?:any[]}} combo
  */
 export const itemDeCombo = (combo, cantidad = 1) => ({
   comboId: combo.id, emoji: '🎁', nombre: combo.nombre, variante: 'Combo', precio: combo.precio, cantidad: limitarCantidad(cantidad),
-  componentes: (combo.componentes || []).map(c => ({ nombre: c.nombre, variante: c.variante, cantidad: c.cantidad })),
+  componentes: (combo.componentes || []).map(c => ({
+    platoId: c.platoId, varianteId: c.varianteId, nombre: c.nombre, variante: c.variante, cantidad: c.cantidad,
+    sin: [...(c.sin || [])], salsas: [...(c.salsas || [])], nota: c.nota || '',
+    ...(c.salsasQuitadas ? { salsasQuitadas: [...c.salsasQuitadas] } : {}),
+  })),
   extras: [], salsas: [], sin: [], nota: '', extrasNombres: [],
 });
 
@@ -70,6 +79,8 @@ export const totalCarrito = items => items.reduce((a, c) => a + subtotalLinea(c)
 const claveLinea = c => JSON.stringify([
   c.comboId ?? null, c.platoId ?? null, c.varianteId ?? null,
   (c.extras || []).map(e => (typeof e === 'object' ? e.id : e)).sort(), [...(c.salsas || [])].sort(), [...(c.sin || [])].sort(), (c.nota || '').trim(),
+  c.preparacionId ?? null, (c.sabores || []).map(x => x.platoId).sort(),
+  (c.componentes || []).map(x => [x.platoId, x.varianteId, [...(x.sin || [])].sort(), [...(x.salsas || [])].sort(), (x.nota || '').trim()]),
 ]);
 
 /**
@@ -99,6 +110,7 @@ export function itemsDePedido(pedido) {
     platoId: it.platoId, varianteId: it.varianteId, extras: (it.extras || []).map(e => e.id),
     salsas: it.salsas || [], salsasQuitadas: it.salsasQuitadas || [], sin: it.sin || [], nota: it.nota || '',
     emoji: it.emoji, nombre: it.nombre, variante: it.variante,
+    ...(it.preparacion && it.sabores?.length > 1 ? { preparacion: it.preparacion, sabores: it.sabores.map(({ platoId, nombre }) => ({ platoId, nombre })) } : {}),
     extrasNombres: (it.extras || []).map(e => e.nombre), precio: it.precioUnitario || 0, cantidad: limitarCantidad(it.cantidad ?? 1),
   }));
 }
@@ -141,7 +153,7 @@ export function validarPedido(items, f) {
  * Ítems del cuerpo de un pedido (el servidor recalcula precios).
  * @param {ItemCarrito[]} items
  */
-export const itemsPedido = items => items.map(c => c.comboId ? { comboId: c.comboId, cantidad: limitarCantidad(c.cantidad ?? 1), nota: c.nota || '' } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras, salsas: c.salsas, sin: c.sin, nota: c.nota, cantidad: limitarCantidad(c.cantidad ?? 1) }));
+export const itemsPedido = items => items.map(c => c.comboId ? { comboId: c.comboId, cantidad: limitarCantidad(c.cantidad ?? 1), nota: c.nota || '', ...parteComboApi(c) } : ({ platoId: c.platoId, varianteId: c.varianteId, extras: c.extras, salsas: c.salsas, sin: c.sin, nota: c.nota, cantidad: limitarCantidad(c.cantidad ?? 1), ...partePizzaApi(c) }));
 
 /**
  * Cuerpo de POST /api/pedidos para el cliente web (docs/API.md).

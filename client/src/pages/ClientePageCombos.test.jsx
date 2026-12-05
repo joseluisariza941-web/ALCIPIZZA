@@ -29,7 +29,8 @@ describe('ClientePage · combos y carrusel', () => {
     const user = userEvent.setup();
     let cuerpo;
     montar({ 'POST /api/pedidos': b => { cuerpo = b; return { status: 201, body: { pedido: { ...PEDIDO, id: 20 }, token: 't20' } }; } });
-    await user.click(await screen.findByRole('button', { name: 'Agregar combo' }));
+    await user.click(await screen.findByRole('button', { name: 'Personalizar combo' }));
+    await user.click(within(document.querySelector('.md')).getByRole('button', { name: 'Agregar combo' }));
     expect(await screen.findByText('Combo agregado a tu pedido')).toBeInTheDocument();
     expect(ticket().getByText(/Combo Familiar/, { selector: 'span' })).toBeInTheDocument();
     expect(ticket().getAllByText('$30.000').length).toBeGreaterThan(0);
@@ -42,13 +43,14 @@ describe('ClientePage · combos y carrusel', () => {
     expect(modal().getByText(/2× Hamburguesa \(Doble carne\)/)).toBeInTheDocument();
     await user.click(modal().getByRole('button', { name: '✅ Confirmar y enviar' }));
     expect(await screen.findByTestId('ubicacion')).toHaveTextContent('/tirilla/20');
-    expect(cuerpo.items).toEqual([{ comboId: 5, cantidad: 1, nota: '' }]);
+    expect(cuerpo.items).toEqual([{ comboId: 5, cantidad: 1, nota: '', componentes: [{ platoId: 2, varianteId: 22, sin: [], salsas: [] }] }]);
   });
 
-  it('tocar la diapositiva de un combo lo agrega al pedido', async () => {
+  it('tocar la diapositiva de un combo abre su personalización y lo agrega al pedido', async () => {
     const user = userEvent.setup();
     montar();
     await user.click(await screen.findByRole('button', { name: 'Pedir Combo Familiar' }));
+    await user.click(within(document.querySelector('.md')).getByRole('button', { name: 'Agregar combo' }));
     expect(ticket().getByText(/Combo Familiar/, { selector: 'span' })).toBeInTheDocument();
   });
 

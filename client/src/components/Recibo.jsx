@@ -29,7 +29,7 @@ export default function Recibo({ pedido: o, onCerrar, conWhatsApp = false, onCan
         {o.items.map((it, i) => (
           <p className="r" key={it.id ?? i}>
             <span>{it.emoji} {conCantidad(it, it.nombre)} <small>({it.variante})</small>
-              <DetalleItem componentes={it.componentes} sin={it.sin} extras={(it.extras || []).map(e => e.nombre)} salsas={it.salsas} salsasQuitadas={it.salsasQuitadas} prefijoSalsas="+ " mostrarNota={false} /></span>
+              <DetalleItem preparacion={it.preparacion} sabores={it.sabores} componentes={it.componentes} sin={it.sin} extras={(it.extras || []).map(e => e.nombre)} salsas={it.salsas} salsasQuitadas={it.salsasQuitadas} prefijoSalsas="+ " mostrarNota={false} /></span>
             <span>{pesos(subtotalItem(it))}</span>
           </p>
         ))}

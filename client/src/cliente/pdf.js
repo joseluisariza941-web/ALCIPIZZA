@@ -1,5 +1,5 @@
 // Generador de PDF sin dependencias (mkpdf original como función pura) + tirilla en PDF + descarga.
-import { conCantidad, textoPagadoCon, fechaCorta, lineasCombo, pesos, subtotalItem } from './formato.js';
+import { conCantidad, textoPagadoCon, fechaCorta, textoComboDetalle, textoPizza, pesos, subtotalItem } from './formato.js';
 import { lineaSalsasQuitadas } from './menu.js';
 
 /**
@@ -49,7 +49,8 @@ export function mkpdf(title, sub, head, rows, w, foot, color = '#E4262B') {
 export function pdfRecibo(o, cfg, color) {
   const mp = o.metodoPago?.nombre || '';
   const detalle = c => [
-    c.componentes?.length ? 'lleva: ' + lineasCombo(c.componentes).join(', ') : '',
+    textoPizza(c),
+    c.componentes?.length ? 'lleva: ' + textoComboDetalle(c.componentes) : '',
     c.sin?.length ? 'sin ' + c.sin.join(', ') : '',
     c.extras?.length ? '+ ' + c.extras.map(e => e.nombre).join(', ') : '',
     lineaSalsasQuitadas(c.salsasQuitadas),

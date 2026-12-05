@@ -1,7 +1,7 @@
 // Panel del ayudante de cocina: ve los pedidos en curso (sin precios ni datos del cliente) y los pasa a preparando y a listo.
 import { api } from '../api.js';
 import Shell from '../components/Shell.jsx';
-import { lineasCombo } from '../cliente/formato.js';
+import { lineasComboDetalle, textoPizza } from '../cliente/formato.js';
 import { usePedidos } from '../cocina/usePedidos.js';
 import { exito, toastError } from '../cocina/toast.js';
 import { hora } from '../cocina/util.js';
@@ -13,7 +13,8 @@ function Item({ c }) {
   return (
     <p>
       1× {c.emoji} {c.nombre}{c.variante ? ` (${c.variante})` : ''}
-      {lineasCombo(c.componentes).map(l => <span key={l}><br /><small>{l}</small></span>)}
+      {textoPizza(c) && <><br /><small>{textoPizza(c)}</small></>}
+      {lineasComboDetalle(c.componentes).map((l, i) => <span key={i}><br /><small>{l.texto}</small>{l.detalles.map(d => <span key={d}><br /><small>↳ {d}</small></span>)}</span>)}
       {c.sin?.length > 0 && <><br /><small>SIN {c.sin.join(', ')}</small></>}
       {c.extras?.length > 0 && <><br /><small>+ {c.extras.map(e => e.nombre).join(', ')}</small></>}
       {c.salsas?.length > 0 && <><br /><small>SALSAS: {c.salsas.join(', ')}</small></>}

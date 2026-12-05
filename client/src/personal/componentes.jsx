@@ -1,7 +1,7 @@
 // Piezas pequeñas compartidas por las pantallas del personal (HTML igual al de app.js original).
 import { createPortal } from 'react-dom';
 import { pesos } from './formato.js';
-import { lineasCombo } from '../cliente/formato.js';
+import { lineasComboDetalle, textoPizza } from '../cliente/formato.js';
 import { lineaSalsasQuitadas } from '../cliente/menu.js';
 
 /** Contenedor de modal (.md) accesible, montado en el body para que al imprimir salga solo la ventana. @param {{ etiqueta:string, children:any }} p */
@@ -16,7 +16,8 @@ export function Modal({ etiqueta, children }) {
 export function DetalleItem({ c, salsas = 'salsas: ', nota = true }) {
   return (
     <>
-      {lineasCombo(c.componentes).map(l => <span key={l}><br /><small>{l}</small></span>)}
+      {textoPizza(c) && <><br /><small>{textoPizza(c)}</small></>}
+      {lineasComboDetalle(c.componentes).map((l, i) => <span key={i}><br /><small>{l.texto}</small>{l.detalles.map(d => <span key={d}><br /><small className="dcomp">↳ {d}</small></span>)}</span>)}
       {c.sin?.length ? <><br /><small>sin {c.sin.join(', ')}</small></> : null}
       {c.extras?.length ? <><br /><small>+ {c.extras.map(e => e.nombre).join(', ')}</small></> : null}
       {c.salsasQuitadas?.length ? <><br /><small>{lineaSalsasQuitadas(c.salsasQuitadas)}</small></> : null}

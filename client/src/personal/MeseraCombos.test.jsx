@@ -24,13 +24,14 @@ describe('MeseraPage · combos', () => {
     });
     renderWith(<Routes><Route path="/mesera/*" element={<MeseraPage />} /></Routes>, { route: '/mesera', user: ANA });
     const u = userEvent.setup();
-    await u.click(await screen.findByRole('button', { name: 'Agregar combo' }));
+    await u.click(await screen.findByRole('button', { name: 'Personalizar combo' }));
+    await u.click(within(document.querySelector('.md')).getByRole('button', { name: 'Agregar combo' }));
     const tk = within(document.querySelector('aside.tk'));
     expect(tk.getByText(/2× Pizza \(Personal\)/)).toBeInTheDocument();
     await u.selectOptions(tk.getByLabelText('Destino'), 'Mesa 2');
     await u.click(tk.getByRole('button', { name: 'Enviar pedido' }));
     await u.click(within(document.querySelector('.md')).getByRole('button', { name: '✅ Confirmar y enviar' }));
     await screen.findByText('PEDIDO #9');
-    expect(cuerpo).toEqual({ destino: 'Mesa 2', mesa: 2, items: [{ comboId: 5, cantidad: 1, nota: '' }] });
+    expect(cuerpo).toEqual({ destino: 'Mesa 2', mesa: 2, items: [{ comboId: 5, cantidad: 1, nota: '', componentes: [{ platoId: 1, varianteId: 10, sin: [], salsas: [] }] }] });
   });
 });

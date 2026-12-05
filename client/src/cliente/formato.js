@@ -3,6 +3,23 @@
 /** Líneas de lo que lleva un combo: [{cantidad, nombre, variante}] → ["2× Hamburguesa (Doble carne)"]. @param {{cantidad:number,nombre:string,variante?:string}[]} [cs] */
 export const lineasCombo = cs => (cs || []).map(c => `${c.cantidad}× ${c.nombre}${c.variante ? ` (${c.variante})` : ''}`);
 
+/** Personalización de un componente de combo: "Sin Tomate", "Sin Salsa BBQ.", nota. Con `salsasQuitadas` (carrito) dice cuáles se apagaron; con solo `salsas` (pedido de la API) dice cuáles lleva. @param {{sin?:string[],salsas?:string[],salsasQuitadas?:string[],nota?:string}} c */
+export const detalleComponente = c => [
+  c.sin?.length ? `Sin ${c.sin.join(', ')}` : '',
+  c.salsasQuitadas?.length ? `Sin ${c.salsasQuitadas.join(', ')}.` : (!c.salsasQuitadas && c.salsas?.length ? `Salsas: ${c.salsas.join(', ')}` : ''),
+  c.nota ? `“${c.nota}”` : '',
+].filter(Boolean);
+
+/** Componentes de un combo con su personalización: [{ texto: "2× Hamburguesa (Doble)", detalles: ["Sin Tomate"] }]. @param {any[]} [cs] */
+export const lineasComboDetalle = cs => (cs || []).map(c => ({ texto: lineasCombo([c])[0], detalles: detalleComponente(c) }));
+
+/** Lo mismo en una sola línea de texto (WhatsApp, PDF): "1× Hamburguesa (Doble) (Sin Tomate; “bien asada”), 1× Papas". @param {any[]} [cs] */
+export const textoComboDetalle = cs => lineasComboDetalle(cs).map(l => l.texto + (l.detalles.length ? ` (${l.detalles.join('; ')})` : '')).join(', ');
+
+/** Preparación y sabores de una pizza combinada: "Mitad y mitad: Mexicana / Hawaiana"; vacío si es completa. @param {{preparacion?:string|null, sabores?:{nombre:string}[]}} c */
+export const textoPizza = c => (c?.preparacion && c.sabores?.length > 1
+  ? `${c.preparacion}: ${c.sabores.map(s => String(s.nombre || '').replace(/^Pizza\s+/i, '')).join(' / ')}` : '');
+
 /** Pesos colombianos sin decimales: 28000 → "$28.000". @param {number} n */
 export const pesos = n => '$' + Math.round(Number(n) || 0).toLocaleString('es-CO');
 

@@ -6,7 +6,10 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Shell from '../components/Shell.jsx';
 import { carritoDesdePedido, cuerpoPedido, validarPedido } from '../personal/carrito.js';
-import { agregarItem, itemDeCombo } from '../cliente/carrito.js';
+import { agregarItem } from '../cliente/carrito.js';
+import PersonalizarCombo from '../components/PersonalizarCombo.jsx';
+import { usePizzas } from '../cliente/usePizzas.js';
+import { completarPreparaciones } from '../cliente/pizza.js';
 import CombosMenu from '../components/CombosMenu.jsx';
 import PromoCarrusel, { accionCarrusel } from '../components/PromoCarrusel.jsx';
 import CobroModal from '../personal/CobroModal.jsx';
@@ -21,7 +24,7 @@ import { useToast } from '../personal/useToast.jsx';
 const SIN_DATOS = { destino: '', cliente: '', direccion: '', telefono: '', celular: '' };
 const CONFIG_VACIA = { config: { n: '', tel: '', mesas: 0, w2: '', w4: '', logo: null }, pagos: [], puntos: { activo: false, puntosCanje: 100, descuentoCanje: 1000 } };
 
-/** @typedef {{tipo:'pick', plato:any} | {tipo:'conf'} | {tipo:'cobrar', pedido:any} | {tipo:'recibo', pedido:any} | null} EstadoModal */
+/** @typedef {{tipo:'pick', plato:any} | {tipo:'combo', combo:any} | {tipo:'conf'} | {tipo:'cobrar', pedido:any} | {tipo:'recibo', pedido:any} | null} EstadoModal */
 
 export default function MeseraPage() {
   const { user } = useAuth();
@@ -37,6 +40,7 @@ export default function MeseraPage() {
   const [edit, setEdit] = useState(0);
   const [modal, setModal] = useState(/** @type {EstadoModal} */ (null));
   const [enviando, setEnviando] = useState(false);
+  const pizzas = usePizzas();
   const previos = useRef(/** @type {any[]|null} */ (null));
 
   useEffect(() => {
@@ -94,16 +98,16 @@ export default function MeseraPage() {
     onEntregado: o => accion(() => api.patch(`/api/pedidos/${o.id}/estado`, { estado: 'entregado' }), 'Pedido entregado'),
     onEditar: o => {
       setEdit(o.id);
-      setCart(carritoDesdePedido(o, menu));
+      setCart(completarPreparaciones(carritoDesdePedido(o, menu), pizzas.preparaciones));
       setDatos({ destino: o.destino, cliente: o.cliente || '', direccion: o.direccion || '', telefono: o.telefono || '', celular: o.celular || '' });
       setTab('n');
     },
   };
 
-  const agregarCombo = (combo, cantidad = 1) => { setCart(c => agregarItem(c, itemDeCombo(combo, cantidad))); aviso('Combo agregado', 'exito'); };
+  const agregarCombo = item => { setCart(c => agregarItem(c, item)); setModal(null); aviso('Combo agregado', 'exito'); };
   const alCarrusel = item => {
     const a = accionCarrusel(item, { combos, platos: menu });
-    if (a.tipo === 'combo') agregarCombo(a.combo);
+    if (a.tipo === 'combo') setModal({ tipo: 'combo', combo: a.combo });
     else if (a.tipo === 'plato') setModal({ tipo: 'pick', plato: a.plato });
     else document.getElementById('menu-mesera')?.scrollIntoView?.({ behavior: 'smooth' });
   };
@@ -120,7 +124,7 @@ export default function MeseraPage() {
         </div>
         {tab === 'n' && (
           <div className="cols">
-            <div id="menu-mesera"><PromoCarrusel compacto onElegir={alCarrusel} /><CombosMenu combos={combos} onAgregar={agregarCombo} /><Menu platos={menu} onElegir={p => setModal({ tipo: 'pick', plato: p })} /></div>
+            <div id="menu-mesera"><PromoCarrusel compacto onElegir={alCarrusel} /><CombosMenu combos={combos} onElegir={combo => setModal({ tipo: 'combo', combo })} /><Menu platos={menu} onElegir={p => setModal({ tipo: 'pick', plato: p })} /></div>
             <Ticket cart={cart} datos={datos} mesas={cfg.config.mesas} edit={edit} domicilioMinimo={cfg.config.domicilioMinimo} onDatos={setDatos}
               onQuitar={i => setCart(cart.filter((_, j) => j !== i))} onEnviar={enviar} onCancelarEdicion={limpiar} />
           </div>
@@ -129,7 +133,8 @@ export default function MeseraPage() {
         {tab === 'q' && <QrPagos pagos={cfg.pagos} />}
       </div>
 
-      {modal?.tipo === 'pick' && <Personalizar plato={modal.plato} onCerrar={() => setModal(null)}
+      {modal?.tipo === 'combo' && <PersonalizarCombo combo={modal.combo} onCerrar={() => setModal(null)} onAgregar={agregarCombo} />}
+      {modal?.tipo === 'pick' && <Personalizar plato={modal.plato} pizzas={pizzas} onCerrar={() => setModal(null)}
         onAgregar={item => { setCart(agregarItem(cart, item)); setModal(null); }} />}
       {modal?.tipo === 'conf' && <Confirmar cart={cart} datos={datos} enviando={enviando} onConfirmar={confirmar} onVolver={() => setModal(null)} />}
       {modal?.tipo === 'cobrar' && <CobroModal o={modal.pedido} pagos={cfg.pagos} puntos={cfg.puntos} onCobrado={cargarPedidos} onCerrar={() => setModal(null)} />}

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import PersonalizarPlato from './PersonalizarPlato.jsx';
 import { Personalizar, Menu } from '../personal/Menu.jsx';
 import MenuPlatos from './MenuPlatos.jsx';
-import CombosMenu from './CombosMenu.jsx';
+import PersonalizarCombo from './PersonalizarCombo.jsx';
 import PreTicket, { formVacio } from './PreTicket.jsx';
 import Recibo from './Recibo.jsx';
 import { ConfigContext, CONFIG_INICIAL } from './ConfigContext.jsx';
@@ -62,14 +62,14 @@ describe('Contador de cantidad', () => {
     expect(onAgregar.mock.calls[0][0]).toMatchObject({ platoId: 2, cantidad: 2 });
   });
 
-  it('combo: contador en la tarjeta y se envía la cantidad', async () => {
+  it('combo: contador en la ventana del combo y se envía la cantidad', async () => {
     const onAgregar = vi.fn();
     const combo = { id: 5, nombre: 'Combo Familiar', precio: 30000, componentes: [] };
-    render(<CombosMenu combos={[combo]} onAgregar={onAgregar} />);
+    render(<PersonalizarCombo combo={combo} onAgregar={onAgregar} onCerrar={() => {}} />);
     const u = userEvent.setup();
     await u.click(screen.getByRole('button', { name: 'Más' }));
     await u.click(screen.getByRole('button', { name: 'Agregar combo' }));
-    expect(onAgregar).toHaveBeenCalledWith(combo, 2);
+    expect(onAgregar).toHaveBeenCalledWith(expect.objectContaining({ comboId: 5, cantidad: 2 }));
   });
 });
 
